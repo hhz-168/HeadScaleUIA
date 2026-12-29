@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Headscale 管理</title>
+<style>
+:root{--bg:#0b0f17;--panel:#121826;--panel2:#171f31;--border:#232d45;--text:#e6ebf5;--muted:#8b97b1;--accent:#4f8cff;--accent2:#7c5cff;--ok:#2ecc8f;--warn:#ffb84d;--bad:#ff6b6b;--radius:14px}
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,"Segoe UI","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;background:radial-gradient(1000px 500px at 80% -10%,#1b2a52 0,var(--bg) 55%);color:var(--text);min-height:100vh}
+a{color:var(--accent);text-decoration:none}
+button{font:inherit;cursor:pointer;border:1px solid var(--border);background:var(--panel2);color:var(--text);border-radius:10px;padding:8px 14px;transition:.15s}
+button:hover{border-color:var(--accent)}button.primary{background:linear-gradient(135deg,var(--accent),var(--accent2));border:none;color:#fff;font-weight:600}
+button.danger{color:var(--bad);border-color:#4a2733}button.danger:hover{background:#2a1620;border-color:var(--bad)}
+button.small{padding:4px 10px;font-size:13px;border-radius:8px}button:disabled{opacity:.5;cursor:default}
+input,select,textarea{font:inherit;background:#0d1322;border:1px solid var(--border);color:var(--text);border-radius:10px;padding:9px 12px;width:100%}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
+label{display:block;font-size:13px;color:var(--muted);margin:12px 0 5px}
+code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px}
+.layout{display:flex;min-height:100vh}
+.sidebar{width:220px;flex:0 0 220px;padding:22px 14px;border-right:1px solid var(--border);background:rgba(13,18,32,.7);position:sticky;top:0;height:100vh;display:flex;flex-direction:column}
+.logo{font-size:19px;font-weight:800;padding:4px 10px 18px}.logo span{background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.nav a{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:10px;color:var(--muted);margin-bottom:4px}
+.nav a:hover{background:var(--panel2);color:var(--text)}.nav a.active{background:linear-gradient(135deg,rgba(79,140,255,.18),rgba(124,92,255,.18));color:#fff}
+.sidebar .spacer{flex:1}
+.main{flex:1;padding:28px;max-width:1180px;margin:0 auto;width:100%}
+h1{font-size:24px;margin:0 0 6px}h2{font-size:17px;margin:0 0 12px}.sub{color:var(--muted);margin-bottom:22px;font-size:14px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:22px}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:18px}
+.card .num{font-size:32px;font-weight:800}.card .lbl{color:var(--muted);font-size:13px;margin-top:2px}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:18px;margin-bottom:18px}
+table{width:100%;border-collapse:collapse}th{text-align:left;color:var(--muted);font-size:12px;font-weight:600;padding:8px;border-bottom:1px solid var(--border)}
+td{padding:10px 8px;border-bottom:1px solid #1a2338;vertical-align:top;font-size:14px}tr:last-child td{border-bottom:none}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;background:#55617a}.dot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.badge{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;background:var(--panel2);border:1px solid var(--border);color:var(--muted);margin:1px 2px}
+.badge.ok{color:var(--ok);border-color:#1e4a38}.badge.warn{color:var(--warn);border-color:#4d3a1c}.badge.bad{color:var(--bad);border-color:#4a2733}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}.toolbar input,.toolbar select{width:auto;flex:1;min-width:160px}
+.row-actions{display:flex;gap:6px;flex-wrap:wrap}
+.muted{color:var(--muted);font-size:13px}.err{color:var(--bad);font-size:14px;margin-top:10px;white-space:pre-wrap}.okmsg{color:var(--ok);font-size:14px;margin-top:10px}
+.cmd{background:#0d1322;border:1px solid var(--border);border-radius:10px;padding:12px;word-break:break-all;margin:10px 0}
+.center-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.auth-card{width:100%;max-width:400px;background:var(--panel);border:1px solid var(--border);border-radius:18px;padding:30px}
+.auth-card h1{font-size:22px}.auth-card button{width:100%;margin-top:18px;padding:11px}
+.modal-bg{position:fixed;inset:0;background:rgba(4,7,14,.7);display:flex;align-items:center;justify-content:center;padding:18px;z-index:50}
+.modal{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:24px;width:100%;max-width:480px;max-height:90vh;overflow:auto}
+.modal .actions{display:flex;gap:10px;justify-content:flex-end;margin-top:20px}
+.check{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:14px}.check input{width:auto}
+textarea.policy{min-height:380px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;line-height:1.55}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#1c2740;border:1px solid var(--accent);padding:11px 20px;border-radius:12px;z-index:99;font-size:14px;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+.steps{display:flex;gap:8px;margin-bottom:16px}.steps div{flex:1;text-align:center;padding:9px;border-radius:10px;background:var(--panel2);color:var(--muted);font-size:13px;border:1px solid var(--border)}
+.steps div.active{color:#fff;border-color:var(--accent)}
+@media(max-width:760px){.layout{flex-direction:column}.sidebar{width:100%;flex:none;height:auto;position:static;flex-direction:row;flex-wrap:wrap;align-items:center;padding:12px}.logo{padding:4px 8px}.nav{display:flex;flex-wrap:wrap}.nav a{padding:7px 10px}.sidebar .spacer{display:none}.main{padding:16px}table{display:block;overflow-x:auto;white-space:nowrap}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="modal"></div>
+<script>
+const $=s=>document.querySelector(s);
+let state={serverUrl:"",nodes:[],users:[],keys:[],page:"dashboard",filterQ:"",filterUser:""};
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+async function api(method,path,body){
+  const r=await fetch(path,{method,headers:{"Content-Type":"application/json","X-Requested-With":"fetch"},body:body?JSON.stringify(body):undefined});
+  let data={};try{data=await r.json()}catch(e){}
+  if(!r.ok)throw new Error(data.message||("HTTP "+r.status));
+  return data;
+}
+function toast(msg){const t=document.createElement("div");t.className="toast";t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),3200)}
+function fmtTime(v){
+  if(!v)return "—";
+  let d;
+  if(typeof v==="object"&&v.seconds)d=new Date(v.seconds*1000);
+  else d=new Date(v);
+  if(isNaN(d)||d.getFullYear()<2000)return "—";
+  return d.toLocaleString("zh-TW",{hour12:false});
+}
+function ago(v){
+  if(!v)return "—";let d=(typeof v==="object"&&v.seconds)?new Date(v.seconds*1000):new Date(v);
+  if(isNaN(d))return "—";const s=(Date.now()-d)/1000;
+  if(s<90)return "剛剛";if(s<3600)return Math.floor(s/60)+" 分鐘前";if(s<86400)return Math.floor(s/3600)+" 小時前";
+  return Math.floor(s/86400)+" 天前";
+}
+function isOnline(n){
+  if(typeof n.online==="boolean")return n.online;
+  const d=n.lastSeen?new Date(n.lastSeen):null;return d&&(Date.now()-d)<5*60*1000;
+}
+function userName(u){return u?(u.name||u.displayName||("#"+u.id)):"—"}
+function modal(html){$("#modal").innerHTML=`<div class="modal-bg"><div class="modal">${html}</div></div>`}
+function closeModal(){$("#modal").innerHTML=""}
+function confirmDlg(title,text,okLabel="確認",danger=false){
+  return new Promise(res=>{
+    modal(`<h2>${esc(title)}</h2><p class="muted">${esc(text)}</p>
+    <div class="actions"><button id="m-cancel">取消</button>
+    <button id="m-ok" class="${danger?"danger":"primary"}">${esc(okLabel)}</button></div>`);
+    $("#m-cancel").onclick=()=>{closeModal();res(false)};
+    $("#m-ok").onclick=()=>{closeModal();res(true)};
+  });
+}
+function promptDlg(title,label,value=""){
+  return new Promise(res=>{
+    modal(`<h2>${esc(title)}</h2><label>${esc(label)}</label><input id="m-input" value="${esc(value)}">
+    <div class="actions"><button id="m-cancel">取消</button><button id="m-ok" class="primary">儲存</button></div>`);
+    const inp=$("#m-input");inp.focus();inp.select();
+    $("#m-cancel").onclick=()=>{closeModal();res(null)};
+    $("#m-ok").onclick=()=>{const v=inp.value;closeModal();res(v)};
+    inp.onkeydown=e=>{if(e.key==="Enter")$("#m-ok").click()};
+  });
+}
+async function copyText(t){try{await navigator.clipboard.writeText(t);toast("已複製")}catch(e){prompt("複製這段文字：",t)}}
+/* ---------- auth screens ---------- */
+function renderAuth(setup){
+  $("#app").innerHTML=`<div class="center-wrap"><div class="auth-card">
+    <h1>Headscale <span style="color:var(--accent)">管理</span></h1>
+    <p class="muted">${setup?"首次使用：輸入部署時給你的設定碼，並設定管理員密碼。":"輸入管理員密碼登入。"}</p>
+    ${setup?`<label>設定碼</label><input id="a-token" autocomplete="off" placeholder="貼上設定碼">`:""}
+    <label>${setup?"設定管理員密碼（至少 8 字元）":"管理員密碼"}</label>
+    <input id="a-pw" type="password" autocomplete="${setup?"new-password":"current-password"}">
+    ${setup?`<label>再輸入一次密碼</label><input id="a-pw2" type="password" autocomplete="new-password">`:""}
+    <div class="err" id="a-err"></div>
+    <button class="primary" id="a-go">${setup?"完成設定並登入":"登入"}</button>
+  </div></div>`;
+  const go=async()=>{
+    const err=$("#a-err");err.textContent="";
+    try{
+      if(setup){
+        if($("#a-pw").value!==$("#a-pw2").value)throw new Error("兩次密碼不一致");
+        await api("POST","/api/setup",{token:$("#a-token").value.trim(),password:$("#a-pw").value});
+      }else{
+        await api("POST","/api/login",{password:$("#a-pw").value});
+      }
+      await boot();
+    }catch(e){err.textContent=e.message}
+  };
+  $("#a-go").onclick=go;
+  document.querySelectorAll(".auth-card input").forEach(i=>i.onkeydown=e=>{if(e.key==="Enter")go()});
+}
+/* ---------- shell ---------- */
+const PAGES=[["dashboard","儀表板","▦"],["devices","裝置","▤"],["add","新增裝置","＋"],["users","使用者","◉"],["keys","Pre-auth Key","⚿"],["policy","ACL 政策","⛨"],["settings","設定","⚙"]];
+function shell(content){
+  $("#app").innerHTML=`<div class="layout">
+    <aside class="sidebar"><div class="logo">Headscale <span>管理</span></div>
+      <nav class="nav">${PAGES.map(([id,name,icon])=>`<a href="#${id}" class="${state.page===id?"active":""}">${icon} ${name}</a>`).join("")}</nav>
+      <div class="spacer"></div>
+      <button id="logout">登出</button>
+    </aside>
+    <main class="main">${content}</main></div>`;
+  $("#logout").onclick=async()=>{await api("POST","/api/logout");location.hash="";boot()};
+}
+async function loadAll(){
+  const [n,u,k]=await Promise.all([api("GET","/api/nodes"),api("GET","/api/users"),api("GET","/api/preauthkeys")]);
+  state.nodes=n.nodes||[];state.users=u.users||[];state.keys=k.preAuthKeys||[];
+}
+function pendingRoutes(){
+  let c=0;for(const n of state.nodes){const ap=new Set(n.approvedRoutes||[]);
+    for(const r of (n.availableRoutes||n.subnetRoutes||[]))if(!ap.has(r))c++;}
+  return c;
+}
+function pageDashboard(){
+  const on=state.nodes.filter(isOnline).length;
+  const recent=[...state.nodes].sort((a,b)=>new Date(b.lastSeen||0)-new Date(a.lastSeen||0)).slice(0,8);
+  shell(`<h1>儀表板</h1><div class="sub">登入伺服器：<span class="mono">${esc(state.serverUrl)}</span></div>
+  <div class="cards">
+    <div class="card"><div class="num">${state.nodes.length}</div><div class="lbl">裝置總數</div></div>
+    <div class="card"><div class="num" style="color:var(--ok)">${on}</div><div class="lbl">線上裝置</div></div>
+    <div class="card"><div class="num">${state.nodes.length-on}</div><div class="lbl">離線裝置</div></div>
+    <div class="card"><div class="num">${state.users.length}</div><div class="lbl">使用者</div></div>
+    <div class="card"><div class="num" style="color:${pendingRoutes()?"var(--warn)":"inherit"}">${pendingRoutes()}</div><div class="lbl">待核准路由</div></div>
+  </div>
+  <div class="panel"><h2>最近活動的裝置</h2>${nodeTable(recent,true)}</div>`);
+}
+function routeBadges(n){
+  const ap=new Set(n.approvedRoutes||[]);const av=n.availableRoutes||n.subnetRoutes||[];
+  if(!av.length)return '<span class="muted">—</span>';
+  return av.map(r=>ap.has(r)?`<span class="badge ok">${esc(r)}</span>`:`<span class="badge warn">${esc(r)} 待核准</span>`).join("");
+}
+function nodeTable(nodes,compact=false){
+  if(!nodes.length)return '<p class="muted">沒有裝置</p>';
+  return `<table><tr><th>裝置</th><th>使用者</th><th>IP</th><th>路由</th><th>最後上線</th>${compact?"":"<th>操作</th>"}</tr>
+  ${nodes.map(n=>`<tr>
+    <td><span class="dot ${isOnline(n)?"on":""}"></span><b>${esc(n.givenName||n.name)}</b>
+      ${n.givenName&&n.name&&n.givenName!==n.name?`<div class="muted">${esc(n.name)}</div>`:""}
+      ${(n.tags||[]).map(t=>`<span class="badge">${esc(t)}</span>`).join("")}</td>
+    <td>${esc(userName(n.user))}</td>
+    <td class="mono">${(n.ipAddresses||[]).map(esc).join("<br>")}</td>
+    <td>${routeBadges(n)}</td>
+    <td>${isOnline(n)?'<span style="color:var(--ok)">線上</span>':ago(n.lastSeen)}<div class="muted">${fmtTime(n.lastSeen)}</div></td>
+    ${compact?"":`<td><div class="row-actions">
+      <button class="small" data-act="routes" data-id="${n.id}">路由</button>
+      <button class="small" data-act="rename" data-id="${n.id}">改名</button>
+      <button class="small" data-act="tags" data-id="${n.id}">標籤</button>
+      <button class="small" data-act="expire" data-id="${n.id}">設為過期</button>
+      <button class="small danger" data-act="delete" data-id="${n.id}">刪除</button>
+    </div></td>`}
+  </tr>`).join("")}</table>`;
+}
+function pageDevices(){
+  const q=state.filterQ.toLowerCase();
+  let nodes=state.nodes.filter(n=>{
+    if(state.filterUser&&String(n.user?.id)!==state.filterUser)return false;
+    if(q&&!((n.givenName||"")+" "+(n.name||"")+" "+userName(n.user)+" "+(n.ipAddresses||[]).join(" ")).toLowerCase().includes(q))return false;
+    return true;
+  }).sort((a,b)=>(isOnline(b)-isOnline(a))||String(a.givenName||a.name).localeCompare(String(b.givenName||b.name)));
+  shell(`<h1>裝置</h1><div class="sub">共 ${state.nodes.length} 台，顯示 ${nodes.length} 台</div>
+  <div class="toolbar">
+    <input id="f-q" placeholder="搜尋裝置名稱、使用者或 IP…" value="${esc(state.filterQ)}">
+    <select id="f-user"><option value="">全部使用者</option>
+      ${state.users.map(u=>`<option value="${u.id}" ${state.filterUser===String(u.id)?"selected":""}>${esc(userName(u))}</option>`).join("")}
+    </select>
+    <button id="f-refresh">重新整理</button>
+  </div>
+  <div class="panel">${nodeTable(nodes)}</div>`);
+  $("#f-q").oninput=e=>{state.filterQ=e.target.value;const v=e.target.value,pos=e.target.selectionStart;pageDevices();const i=$("#f-q");i.focus();i.setSelectionRange(pos,pos)};
+  $("#f-user").onchange=e=>{state.filterUser=e.target.value;pageDevices()};
+  $("#f-refresh").onclick=async()=>{await loadAll();pageDevices();toast("已更新")};
+  document.querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>nodeAction(b.dataset.act,b.dataset.id));
+}
+async function refresh(page){await loadAll();render(page)}
+async function nodeAction(act,id){
+  const n=state.nodes.find(x=>String(x.id)===String(id));if(!n)return;
+  const name=n.givenName||n.name;
+  try{
+    if(act==="rename"){
+      const v=await promptDlg("裝置改名","新名稱（只能用英文字母、數字與 -）",name);
+      if(!v)return;await api("POST",`/api/nodes/${id}/rename`,{name:v.trim()});toast("已改名");
+    }else if(act==="tags"){
+      const v=await promptDlg("編輯標籤","標籤以逗號分隔，例如 tag:server, tag:home",(n.tags||[]).join(", "));
+      if(v===null)return;
+      await api("POST",`/api/nodes/${id}/tags`,{tags:v.split(",").map(s=>s.trim()).filter(Boolean)});toast("標籤已更新");
+    }else if(act==="expire"){
+      if(!await confirmDlg("設為過期",`裝置「${name}」的金鑰會立即過期，需要重新登入才能連線。確定嗎？`,"設為過期"))return;
+      await api("POST",`/api/nodes/${id}/expire`);toast("已設為過期");
+    }else if(act==="delete"){
+      if(!await confirmDlg("刪除裝置",`確定要刪除裝置「${name}」嗎？此操作無法復原。`,"刪除",true))return;
+      await api("DELETE",`/api/nodes/${id}`);toast("已刪除");
+    }else if(act==="routes"){
+      const ap=new Set(n.approvedRoutes||[]);const av=n.availableRoutes||n.subnetRoutes||[];
+      if(!av.length){toast("這台裝置沒有宣告任何路由");return}
+      modal(`<h2>路由核准 — ${esc(name)}</h2>
+        <p class="muted">勾選要核准的路由。0.0.0.0/0 或 ::/0 代表 exit node（出口節點）。取消勾選即撤銷核准。</p>
+        ${av.map(r=>`<label class="check"><input type="checkbox" class="route-cb" value="${esc(r)}" ${ap.has(r)?"checked":""}> <span class="mono">${esc(r)}</span>${(r==="0.0.0.0/0"||r==="::/0")?' <span class="badge warn">exit node</span>':""}</label>`).join("")}
+        <div class="actions"><button id="m-cancel">取消</button><button id="m-ok" class="primary">儲存</button></div>`);
+      $("#m-cancel").onclick=closeModal;
+      $("#m-ok").onclick=async()=>{
+        const routes=[...document.querySelectorAll(".route-cb:checked")].map(c=>c.value);
+        try{await api("POST",`/api/nodes/${id}/approve-routes`,{routes});closeModal();toast("路由已更新");await refresh("devices")}
+        catch(e){toast(e.message)}
+      };
+      return;
+    }
+    await refresh("devices");
+  }catch(e){toast(e.message)}
+}
+function userOptions(sel=""){
+  return state.users.map(u=>`<option value="${u.id}" data-name="${esc(userName(u))}" ${String(sel)===String(u.id)?"selected":""}>${esc(userName(u))}</option>`).join("");
+}
+function expField(){
+  return `<label>有效時間</label><select id="k-hours">
+    <option value="1">1 小時</option><option value="24" selected>1 天</option>
+    <option value="168">7 天</option><option value="720">30 天</option>
+    <option value="2160">90 天</option><option value="8760">1 年</option>
+    <option value="43800">5 年</option><option value="87600">10 年</option>
+    <option value="144000">6000 天（約 16.4 年）</option>
+    <option value="custom">自訂天數（最多 6000 天）</option></select>
+  <div id="k-custom-wrap" style="display:none;margin-top:10px">
+    <input id="k-custom-days" type="number" min="1" max="6000" step="1" placeholder="輸入天數，1 到 6000">
+  </div>`;
+}
+function bindExp(){
+  $("#k-hours").onchange=e=>{$("#k-custom-wrap").style.display=e.target.value==="custom"?"block":"none"};
+}
+function expHours(){
+  const v=$("#k-hours").value;
+  if(v!=="custom")return Number(v);
+  const d=Number($("#k-custom-days").value);
+  if(!Number.isInteger(d)||d<1||d>6000)throw new Error("自訂天數請輸入 1 到 6000 的整數");
+  return d*24;
+}
+function pageAdd(){
+  shell(`<h1>新增裝置</h1><div class="sub">兩種方式，選一種即可</div>
+  <div class="steps"><div class="active" id="tab-key">方式一：Pre-auth Key（推薦）</div><div id="tab-reg">方式二：貼 Machine Key 核准</div></div>
+  <div class="panel" id="add-body"></div>`);
+  const showKey=()=>{
+    $("#tab-key").classList.add("active");$("#tab-reg").classList.remove("active");
+    $("#add-body").innerHTML=`
+      <p class="muted">產生一把金鑰，在新裝置上執行一行指令就自動加入，不用回來核准。</p>
+      <label>裝置屬於哪位使用者</label><select id="k-user">${userOptions()}</select>
+      ${expField()}
+      <label class="check"><input type="checkbox" id="k-reusable"> 可重複使用（多台裝置共用同一把）</label>
+      <label class="check"><input type="checkbox" id="k-ephemeral"> Ephemeral（裝置離線後自動刪除）</label>
+      <div style="margin-top:18px"><button class="primary" id="k-go">產生金鑰</button></div>
+      <div id="k-result"></div>`;
+    bindExp();
+    $("#k-go").onclick=async()=>{
+      try{
+        const d=await api("POST","/api/preauthkeys",{userId:$("#k-user").value,
+          expirationHours:expHours(),reusable:$("#k-reusable").checked,ephemeral:$("#k-ephemeral").checked});
+        const key=d.preAuthKey?.key||"";
+        const cmd=`tailscale up --login-server ${state.serverUrl} --authkey ${key}`;
+        $("#k-result").innerHTML=`<label>在新裝置上執行：</label><div class="cmd mono">${esc(cmd)}</div>
+          <button class="small" id="k-copy">複製指令</button>
+          <p class="muted">金鑰只顯示這一次，請妥善保管；外洩時到 Pre-auth Key 頁面撤銷。</p>`;
+        $("#k-copy").onclick=()=>copyText(cmd);
+        await loadAll();
+      }catch(e){toast(e.message)}
+    };
+  };
+  const showReg=()=>{
+    $("#tab-reg").classList.add("active");$("#tab-key").classList.remove("active");
+    $("#add-body").innerHTML=`
+      <p class="muted">在新裝置先執行 <span class="mono">tailscale up --login-server ${esc(state.serverUrl)}</span>，
+      它會顯示一串 <span class="mono">hskey-authreq-…</span> 註冊碼或連結，貼到下面並選擇使用者即可核准。</p>
+      <label>註冊碼或註冊連結</label><input id="r-key" placeholder="hskey-authreq-…" autocomplete="off">
+      <label>裝置屬於哪位使用者</label><select id="r-user">${userOptions()}</select>
+      <div style="margin-top:18px"><button class="primary" id="r-go">核准並加入</button></div>
+      <div id="r-result"></div>`;
+    $("#r-go").onclick=async()=>{
+      const sel=$("#r-user");const opt=sel.options[sel.selectedIndex];
+      try{
+        const d=await api("POST","/api/register",{key:$("#r-key").value.trim(),userId:sel.value,userName:opt.dataset.name});
+        $("#r-result").innerHTML=`<div class="okmsg">裝置「${esc(d.node?.givenName||d.node?.name||"")}」已加入 tailnet。</div>`;
+        await loadAll();
+      }catch(e){$("#r-result").innerHTML=`<div class="err">${esc(e.message)}</div>`}
+    };
+  };
+  $("#tab-key").onclick=showKey;$("#tab-reg").onclick=showReg;showKey();
+}
+function pageUsers(){
+  shell(`<h1>使用者</h1><div class="sub">共 ${state.users.length} 位</div>
+  <div class="panel"><h2>新增使用者</h2>
+    <div class="toolbar"><input id="u-name" placeholder="使用者名稱（英文字母、數字、-、_）">
+    <button class="primary" id="u-go">新增</button></div></div>
+  <div class="panel"><table><tr><th>使用者</th><th>裝置數</th><th>建立時間</th><th>操作</th></tr>
+  ${state.users.map(u=>`<tr><td><b>${esc(userName(u))}</b>${u.email?`<div class="muted">${esc(u.email)}</div>`:""}</td>
+    <td>${state.nodes.filter(n=>String(n.user?.id)===String(u.id)).length}</td>
+    <td>${fmtTime(u.createdAt)}</td>
+    <td><button class="small" data-rename-user="${u.id}" data-name="${esc(userName(u))}">改名</button>
+    <button class="small danger" data-del-user="${u.id}" data-name="${esc(userName(u))}">刪除</button></td></tr>`).join("")}
+  </table></div>`);
+  $("#u-go").onclick=async()=>{
+    const name=$("#u-name").value.trim();if(!name)return;
+    try{await api("POST","/api/users",{name});toast("使用者已新增");await refresh("users")}catch(e){toast(e.message)}
+  };
+  document.querySelectorAll("[data-rename-user]").forEach(b=>b.onclick=async()=>{
+    const v=await promptDlg("使用者改名","新名稱（英文字母、數字、-、_、.、@）",b.dataset.name);
+    if(!v||v.trim()===b.dataset.name)return;
+    try{await api("POST",`/api/users/${b.dataset.renameUser}/rename`,{name:v.trim()});toast("已改名");await refresh("users")}catch(e){toast(e.message)}
+  });
+  document.querySelectorAll("[data-del-user]").forEach(b=>b.onclick=async()=>{
+    if(!await confirmDlg("刪除使用者",`確定要刪除使用者「${b.dataset.name}」嗎？其裝置與金鑰可能受影響，此操作無法復原。`,"刪除",true))return;
+    try{await api("DELETE",`/api/users/${b.dataset.delUser}`);toast("已刪除");await refresh("users")}catch(e){toast(e.message)}
+  });
+}
+function keyStatus(k){
+  const exp=k.expiration?new Date(k.expiration):null;
+  if(exp&&exp<new Date())return '<span class="badge bad">已過期</span>';
+  if(k.used&&!k.reusable)return '<span class="badge">已使用</span>';
+  return '<span class="badge ok">有效</span>';
+}
+function pageKeys(){
+  const keys=[...state.keys].sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0));
+  shell(`<h1>Pre-auth Key</h1><div class="sub">裝置加入 tailnet 用的預先授權金鑰</div>
+  <div class="panel"><h2>產生新金鑰</h2>
+    <label>使用者</label><select id="k-user">${userOptions()}</select>
+    ${expField()}
+    <label class="check"><input type="checkbox" id="k-reusable"> 可重複使用</label>
+    <label class="check"><input type="checkbox" id="k-ephemeral"> Ephemeral（離線自動刪除裝置）</label>
+    <div style="margin-top:16px"><button class="primary" id="k-go">產生</button></div>
+    <div id="k-result"></div></div>
+  <div class="panel"><h2>現有金鑰（${keys.length}）</h2>
+  ${keys.length?`<table><tr><th>金鑰</th><th>使用者</th><th>狀態</th><th>到期</th><th>操作</th></tr>
+  ${keys.map(k=>`<tr><td class="mono">${esc((k.key||"").slice(0,18))}…</td>
+    <td>${esc(userName(k.user))}</td>
+    <td>${keyStatus(k)} ${k.reusable?'<span class="badge">可重複</span>':""} ${k.ephemeral?'<span class="badge">ephemeral</span>':""}</td>
+    <td>${fmtTime(k.expiration)}</td>
+    <td><div class="row-actions">
+      <button class="small" data-copy-key="${esc(k.key||"")}">複製</button>
+      <button class="small" data-expire-key="${k.id}">撤銷</button>
+      <button class="small danger" data-del-key="${k.id}">刪除</button>
+    </div></td></tr>`).join("")}</table>`:'<p class="muted">目前沒有金鑰</p>'}
+  </div>`);
+  bindExp();
+  $("#k-go").onclick=async()=>{
+    try{
+      const d=await api("POST","/api/preauthkeys",{userId:$("#k-user").value,expirationHours:expHours(),
+        reusable:$("#k-reusable").checked,ephemeral:$("#k-ephemeral").checked});
+      const key=d.preAuthKey?.key||"";
+      $("#k-result").innerHTML=`<label>新金鑰：</label><div class="cmd mono">${esc(key)}</div><button class="small" id="k-copy">複製金鑰</button>`;
+      $("#k-copy").onclick=()=>copyText(key);
+      await loadAll();
+    }catch(e){toast(e.message)}
+  };
+  document.querySelectorAll("[data-copy-key]").forEach(b=>b.onclick=()=>copyText(b.dataset.copyKey));
+  document.querySelectorAll("[data-expire-key]").forEach(b=>b.onclick=async()=>{
+    if(!await confirmDlg("撤銷金鑰","撤銷後這把金鑰立即失效，確定嗎？","撤銷"))return;
+    try{await api("POST",`/api/preauthkeys/${b.dataset.expireKey}/expire`);toast("已撤銷");await refresh("keys")}catch(e){toast(e.message)}
+  });
+  document.querySelectorAll("[data-del-key]").forEach(b=>b.onclick=async()=>{
+    if(!await confirmDlg("刪除金鑰","確定要刪除這把金鑰的紀錄嗎？","刪除",true))return;
+    try{await api("DELETE",`/api/preauthkeys/${b.dataset.delKey}`);toast("已刪除");await refresh("keys")}catch(e){toast(e.message)}
+  });
+}
+async function pagePolicy(){
+  shell(`<h1>ACL 政策</h1><div class="sub">控制哪些裝置可以連到哪些裝置與 port（HuJSON 格式）</div>
+  <div class="panel"><div id="p-body"><p class="muted">載入中…</p></div></div>`);
+  let data;
+  try{data=await api("GET","/api/policy")}catch(e){
+    $("#p-body").innerHTML=`<div class="err">無法讀取目前政策：${esc(e.message)}</div>
+    <p class="muted">你的 Headscale 目前是 file 模式且沒有指定 ACL 檔案，等於不限制任何連線。
+    若要啟用 ACL，需要先在 Headscale 設定把 policy mode 改為 database，或指定 ACL 檔案路徑；這一步需要改伺服器設定，建議先備份再進行。</p>`;
+    return;
+  }
+  const current=data.policy||"";
+  $("#p-body").innerHTML=`
+    ${current?"":'<p class="muted">目前沒有設定 ACL 政策（不限制連線）。在下方貼上政策並儲存即可啟用。</p>'}
+    <textarea class="policy" id="p-text" spellcheck="false" placeholder='{\n  "acls": [\n    { "action": "accept", "src": ["*"], "dst": ["*:*"] }\n  ]\n}'>${esc(current)}</textarea>
+    <div class="err" id="p-err"></div><div class="okmsg" id="p-ok"></div>
+    <div class="actions" style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px">
+      <button id="p-check">驗證格式</button>
+      <button class="primary" id="p-save">儲存政策</button>
+    </div>`;
+  $("#p-check").onclick=async()=>{
+    $("#p-err").textContent="";$("#p-ok").textContent="";
+    try{await api("POST","/api/policy/check",{policy:$("#p-text").value});$("#p-ok").textContent="格式正確 ✓"}
+    catch(e){$("#p-err").textContent=e.message}
+  };
+  $("#p-save").onclick=async()=>{
+    if(!await confirmDlg("儲存 ACL 政策","新政策會立即生效，寫錯可能讓裝置互相連不上。確定要儲存嗎？","儲存"))return;
+    $("#p-err").textContent="";$("#p-ok").textContent="";
+    try{await api("PUT","/api/policy",{policy:$("#p-text").value});$("#p-ok").textContent="政策已儲存並生效 ✓";toast("ACL 政策已更新")}
+    catch(e){$("#p-err").textContent=e.message}
+  };
+}
+function pageSettings(){
+  shell(`<h1>設定</h1><div class="sub">管理員帳號與系統資訊</div>
+  <div class="panel"><h2>變更管理員密碼</h2>
+    <label>目前密碼</label><input id="s-cur" type="password" autocomplete="current-password">
+    <label>新密碼（至少 8 字元）</label><input id="s-new" type="password" autocomplete="new-password">
+    <label>再輸入一次新密碼</label><input id="s-new2" type="password" autocomplete="new-password">
+    <div class="err" id="s-err"></div>
+    <div style="margin-top:16px"><button class="primary" id="s-go">變更密碼</button></div></div>
+  <div class="panel"><h2>系統資訊</h2>
+    <p class="muted">登入伺服器：<span class="mono">${esc(state.serverUrl)}</span><br>
+    裝置加入指令：<span class="mono">tailscale up --login-server ${esc(state.serverUrl)}</span></p>
+    <button class="small" id="s-copy">複製加入指令</button></div>`);
+  $("#s-copy").onclick=()=>copyText(`tailscale up --login-server ${state.serverUrl}`);
+  $("#s-go").onclick=async()=>{
+    $("#s-err").textContent="";
+    if($("#s-new").value!==$("#s-new2").value){$("#s-err").textContent="兩次新密碼不一致";return}
+    try{
+      await api("POST","/api/change-password",{current:$("#s-cur").value,password:$("#s-new").value});
+      toast("密碼已變更");render("settings");
+    }catch(e){$("#s-err").textContent=e.message}
+  };
+}
+function render(page){
+  state.page=page||"dashboard";
+  ({dashboard:pageDashboard,devices:pageDevices,add:pageAdd,users:pageUsers,keys:pageKeys,policy:pagePolicy,settings:pageSettings}[state.page]||pageDashboard)();
+}
+async function boot(){
+  const st=await api("GET","/api/status");
+  state.serverUrl=st.serverUrl;
+  if(st.setupNeeded)return renderAuth(true);
+  if(!st.authed)return renderAuth(false);
+  try{await loadAll()}catch(e){
+    shell(`<h1>連線失敗</h1><div class="panel"><div class="err">${esc(e.message)}</div>
+    <p class="muted">UI 後端無法連到 Headscale API，請確認 headscale 容器正常運作。</p></div>`);
+    return;
+  }
+  render(location.hash.replace("#","")||"dashboard");
+}
+window.addEventListener("hashchange",()=>{if(state.nodes.length||state.users.length)render(location.hash.replace("#","")||"dashboard")});
+boot();
+</script>
+</body>
+</html>
