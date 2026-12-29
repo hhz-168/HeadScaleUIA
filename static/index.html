@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Headscale 管理</title>
+<title>HeadScaleUIA</title>
 <style>
 :root{--bg:#0b0f17;--panel:#121826;--panel2:#171f31;--border:#232d45;--text:#e6ebf5;--muted:#8b97b1;--accent:#4f8cff;--accent2:#7c5cff;--ok:#2ecc8f;--warn:#ffb84d;--bad:#ff6b6b;--radius:14px}
 *{box-sizing:border-box}body{margin:0;font-family:-apple-system,"Segoe UI","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;background:radial-gradient(1000px 500px at 80% -10%,#1b2a52 0,var(--bg) 55%);color:var(--text);min-height:100vh}
@@ -18,7 +18,10 @@ label{display:block;font-size:13px;color:var(--muted);margin:12px 0 5px}
 code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px}
 .layout{display:flex;min-height:100vh}
 .sidebar{width:220px;flex:0 0 220px;padding:22px 14px;border-right:1px solid var(--border);background:rgba(13,18,32,.7);position:sticky;top:0;height:100vh;display:flex;flex-direction:column}
-.logo{font-size:19px;font-weight:800;padding:4px 10px 18px}.logo span{background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.logo{font-size:20px;font-weight:800;padding:4px 10px 18px;letter-spacing:-.4px}
+.brand-scale{background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.brand-a{display:inline-block;font-style:italic;font-weight:900;font-size:1.22em;line-height:1;margin-left:1px;transform:skewX(-8deg);background:linear-gradient(135deg,#38e1c6,var(--accent) 45%,var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 6px rgba(79,140,255,.55))}
+.auth-card h1{letter-spacing:-.4px}
 .nav a{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:10px;color:var(--muted);margin-bottom:4px}
 .nav a:hover{background:var(--panel2);color:var(--text)}.nav a.active{background:linear-gradient(135deg,rgba(79,140,255,.18),rgba(124,92,255,.18));color:#fff}
 .sidebar .spacer{flex:1}
@@ -109,7 +112,7 @@ async function copyText(t){try{await navigator.clipboard.writeText(t);toast("已
 /* ---------- auth screens ---------- */
 function renderAuth(setup){
   $("#app").innerHTML=`<div class="center-wrap"><div class="auth-card">
-    <h1>Headscale <span style="color:var(--accent)">管理</span></h1>
+    <h1>Head<span class="brand-scale">Scale</span>UI<span class="brand-a">A</span></h1>
     <p class="muted">${setup?"首次使用：輸入部署時給你的設定碼，並設定管理員密碼。":"輸入管理員密碼登入。"}</p>
     ${setup?`<label>設定碼</label><input id="a-token" autocomplete="off" placeholder="貼上設定碼">`:""}
     <label>${setup?"設定管理員密碼（至少 8 字元）":"管理員密碼"}</label>
@@ -137,7 +140,7 @@ function renderAuth(setup){
 const PAGES=[["dashboard","儀表板","▦"],["devices","裝置","▤"],["add","新增裝置","＋"],["users","使用者","◉"],["keys","Pre-auth Key","⚿"],["policy","ACL 政策","⛨"],["settings","設定","⚙"]];
 function shell(content){
   $("#app").innerHTML=`<div class="layout">
-    <aside class="sidebar"><div class="logo">Headscale <span>管理</span></div>
+    <aside class="sidebar"><div class="logo">Head<span class="brand-scale">Scale</span>UI<span class="brand-a">A</span></div>
       <nav class="nav">${PAGES.map(([id,name,icon])=>`<a href="#${id}" class="${state.page===id?"active":""}">${icon} ${name}</a>`).join("")}</nav>
       <div class="spacer"></div>
       <button id="logout">登出</button>
