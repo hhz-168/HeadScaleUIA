@@ -1,4 +1,4 @@
-# Headscale 管理 UI
+# HeadScaleUIA
 
 取代 Headplane 的自製 Headscale 管理介面，繁體中文、深色主題、單一管理員密碼登入。
 
