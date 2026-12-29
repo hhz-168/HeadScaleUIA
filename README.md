@@ -2,6 +2,22 @@
 
 取代 Headplane 的自製 Headscale 管理介面，繁體中文、深色主題、單一管理員密碼登入。
 
+## 畫面預覽
+
+以下為 mock 假資料示意圖，非真實 tailnet 資料。
+
+### 儀表板
+
+![儀表板](docs/screenshots/dashboard.png)
+
+### 裝置管理
+
+![裝置管理](docs/screenshots/devices.png)
+
+### 新增裝置（Pre-auth Key）
+
+![新增裝置](docs/screenshots/add-device.png)
+
 ## 架構
 
 - `server.py`：Python stdlib 後端，無外部相依。代理 Headscale REST API（`/api/v1/...`），API key 只存在伺服器端。
