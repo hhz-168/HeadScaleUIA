@@ -51,7 +51,10 @@ textarea.policy{min-height:380px;font-family:ui-monospace,Menlo,Consolas,monospa
 .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#1c2740;border:1px solid var(--accent);padding:11px 20px;border-radius:12px;z-index:99;font-size:14px;box-shadow:0 8px 30px rgba(0,0,0,.5)}
 .steps{display:flex;gap:8px;margin-bottom:16px}.steps div{flex:1;text-align:center;padding:9px;border-radius:10px;background:var(--panel2);color:var(--muted);font-size:13px;border:1px solid var(--border)}
 .steps div.active{color:#fff;border-color:var(--accent)}
-@media(max-width:760px){.layout{flex-direction:column}.sidebar{width:100%;flex:none;height:auto;position:static;flex-direction:row;flex-wrap:wrap;align-items:center;padding:12px}.logo{padding:4px 8px}.nav{display:flex;flex-wrap:wrap}.nav a{padding:7px 10px}.sidebar .spacer{display:none}.main{padding:16px}table{display:block;overflow-x:auto;white-space:nowrap}}
+@media(max-width:760px){.side-lang{margin:0}.side-lang label{display:none}.layout{flex-direction:column}.sidebar{width:100%;flex:none;height:auto;position:static;flex-direction:row;flex-wrap:wrap;align-items:center;padding:12px}.logo{padding:4px 8px}.nav{display:flex;flex-wrap:wrap}.nav a{padding:7px 10px}.sidebar .spacer{display:none}.main{padding:16px}table{display:block;overflow-x:auto;white-space:nowrap}}
+.lang-sel{width:auto;padding:6px 10px;font-size:14px}
+.auth-lang{display:flex;justify-content:flex-end;margin-bottom:12px}
+.side-lang{margin-bottom:10px}.side-lang label{margin:0 0 5px}.side-lang select{width:100%}
 </style>
 </head>
 <body>
@@ -59,28 +62,279 @@ textarea.policy{min-height:380px;font-family:ui-monospace,Menlo,Consolas,monospa
 <div id="modal"></div>
 <script>
 const $=s=>document.querySelector(s);
-let state={serverUrl:"",nodes:[],users:[],keys:[],page:"dashboard",filterQ:"",filterUser:""};
+/* ---------- i18n ----------
+   To add a language: add a dictionary below with the same keys and
+   an entry in LANGS. Keys must stay in parity across dictionaries. */
+const LANGS=[["zh-TW","繁體中文"],["en","English"]];
+const I18N={
+"zh-TW":{
+"common.cancel":"取消","common.save":"儲存","common.confirm":"確認","common.delete":"刪除",
+"common.rename":"改名","common.copy":"複製","common.copied":"已複製","common.copyPrompt":"複製這段文字：",
+"common.refresh":"重新整理","common.updated":"已更新","common.language":"語言",
+"nav.dashboard":"儀表板","nav.devices":"裝置","nav.add":"新增裝置","nav.users":"使用者",
+"nav.keys":"Pre-auth Key","nav.policy":"ACL 政策","nav.settings":"設定","nav.logout":"登出",
+"auth.setupHint":"首次使用：輸入部署時給你的設定碼，並設定管理員密碼。",
+"auth.loginHint":"輸入管理員密碼登入。",
+"auth.setupCode":"設定碼","auth.setupCodePh":"貼上設定碼",
+"auth.setPassword":"設定管理員密碼（至少 8 字元）","auth.password":"管理員密碼",
+"auth.passwordAgain":"再輸入一次密碼",
+"auth.setupBtn":"完成設定並登入","auth.loginBtn":"登入",
+"auth.pwMismatch":"兩次密碼不一致",
+"dash.loginServer":"登入伺服器：","dash.totalDevices":"裝置總數","dash.onlineDevices":"線上裝置",
+"dash.offlineDevices":"離線裝置","dash.users":"使用者","dash.pendingRoutes":"待核准路由",
+"dash.recentDevices":"最近活動的裝置",
+"table.device":"裝置","table.user":"使用者","table.ip":"IP","table.routes":"路由",
+"table.lastSeen":"最後上線","table.actions":"操作",
+"dev.count":"共 {total} 台，顯示 {shown} 台",
+"dev.searchPh":"搜尋裝置名稱、使用者或 IP…","dev.allUsers":"全部使用者",
+"dev.empty":"沒有裝置","dev.badgePending":"{route} 待核准","dev.online":"線上",
+"ago.justNow":"剛剛","ago.minutes":"{n} 分鐘前","ago.hours":"{n} 小時前","ago.days":"{n} 天前",
+"node.renameTitle":"裝置改名","node.renameLabel":"新名稱（只能用英文字母、數字與 -）",
+"node.renamed":"已改名",
+"node.tagsTitle":"編輯標籤","node.tagsLabel":"標籤以逗號分隔，例如 tag:server, tag:home",
+"node.tagsUpdated":"標籤已更新",
+"node.expireTitle":"設為過期",
+"node.expireText":"裝置「{name}」的金鑰會立即過期，需要重新登入才能連線。確定嗎？",
+"node.expireBtn":"設為過期","node.expired":"已設為過期",
+"node.deleteTitle":"刪除裝置","node.deleteText":"確定要刪除裝置「{name}」嗎？此操作無法復原。",
+"node.deleted":"已刪除","node.routesBtn":"路由","node.tagsBtn":"標籤",
+"node.routesTitle":"路由核准 — {name}",
+"node.routesHint":"勾選要核准的路由。0.0.0.0/0 或 ::/0 代表 exit node（出口節點）。取消勾選即撤銷核准。",
+"node.routesNone":"這台裝置沒有宣告任何路由","node.routesUpdated":"路由已更新",
+"exp.label":"有效時間","exp.hour1":"1 小時","exp.day1":"1 天","exp.days":"{n} 天",
+"exp.year1":"1 年","exp.years":"{n} 年","exp.days6000":"6000 天（約 16.4 年）",
+"exp.custom":"自訂天數（最多 6000 天）","exp.customPh":"輸入天數，1 到 6000",
+"exp.customErr":"自訂天數請輸入 1 到 6000 的整數",
+"add.sub":"兩種方式，選一種即可",
+"add.tabKey":"方式一：Pre-auth Key（推薦）","add.tabReg":"方式二：貼 Machine Key 核准",
+"add.keyHint":"產生一把金鑰，在新裝置上執行一行指令就自動加入，不用回來核准。",
+"add.userLabel":"裝置屬於哪位使用者",
+"add.reusable":"可重複使用（多台裝置共用同一把）",
+"add.ephemeral":"Ephemeral（裝置離線後自動刪除）",
+"add.generateKey":"產生金鑰","add.runOnDevice":"在新裝置上執行：",
+"add.copyCommand":"複製指令",
+"add.keyOnce":"金鑰只顯示這一次，請妥善保管；外洩時到 Pre-auth Key 頁面撤銷。",
+"add.regHint":"在新裝置先執行 <span class=\"mono\">tailscale up --login-server {server}</span>，它會顯示一串 <span class=\"mono\">hskey-authreq-…</span> 註冊碼或連結，貼到下面並選擇使用者即可核准。",
+"add.regKeyLabel":"註冊碼或註冊連結","add.regApprove":"核准並加入",
+"add.joined":"裝置「{name}」已加入 tailnet。",
+"users.count":"共 {n} 位","users.addTitle":"新增使用者",
+"users.namePh":"使用者名稱（英文字母、數字、-、_）","users.add":"新增",
+"users.deviceCount":"裝置數","users.createdAt":"建立時間","users.added":"使用者已新增",
+"users.renameTitle":"使用者改名","users.renameLabel":"新名稱（英文字母、數字、-、_、.、@）",
+"users.deleteTitle":"刪除使用者",
+"users.deleteText":"確定要刪除使用者「{name}」嗎？其裝置與金鑰可能受影響，此操作無法復原。",
+"keys.sub":"裝置加入 tailnet 用的預先授權金鑰","keys.genTitle":"產生新金鑰",
+"keys.userLabel":"使用者","keys.reusable":"可重複使用",
+"keys.ephemeral":"Ephemeral（離線自動刪除裝置）","keys.generate":"產生",
+"keys.newKey":"新金鑰：","keys.copyKey":"複製金鑰","keys.existing":"現有金鑰（{n}）",
+"keys.keyCol":"金鑰","keys.statusCol":"狀態","keys.expiresCol":"到期",
+"keys.statusExpired":"已過期","keys.statusUsed":"已使用","keys.statusValid":"有效",
+"keys.badgeReusable":"可重複","keys.empty":"目前沒有金鑰","keys.revoke":"撤銷",
+"keys.revokeTitle":"撤銷金鑰","keys.revokeText":"撤銷後這把金鑰立即失效，確定嗎？",
+"keys.revoked":"已撤銷","keys.deleteTitle":"刪除金鑰",
+"keys.deleteText":"確定要刪除這把金鑰的紀錄嗎？",
+"policy.sub":"控制哪些裝置可以連到哪些裝置與 port（HuJSON 格式）",
+"policy.loading":"載入中…","policy.loadErr":"無法讀取目前政策：{msg}",
+"policy.fileMode":"你的 Headscale 目前是 file 模式且沒有指定 ACL 檔案，等於不限制任何連線。若要啟用 ACL，需要先在 Headscale 設定把 policy mode 改為 database，或指定 ACL 檔案路徑；這一步需要改伺服器設定，建議先備份再進行。",
+"policy.none":"目前沒有設定 ACL 政策（不限制連線）。在下方貼上政策並儲存即可啟用。",
+"policy.check":"驗證格式","policy.save":"儲存政策","policy.checkOk":"格式正確 ✓",
+"policy.saveTitle":"儲存 ACL 政策",
+"policy.saveText":"新政策會立即生效，寫錯可能讓裝置互相連不上。確定要儲存嗎？",
+"policy.saveOk":"政策已儲存並生效 ✓","policy.updated":"ACL 政策已更新",
+"settings.sub":"管理員帳號與系統資訊","settings.changePw":"變更管理員密碼",
+"settings.curPw":"目前密碼","settings.newPw":"新密碼（至少 8 字元）",
+"settings.newPwAgain":"再輸入一次新密碼","settings.changeBtn":"變更密碼",
+"settings.sysInfo":"系統資訊","settings.loginServer":"登入伺服器：",
+"settings.joinCmd":"裝置加入指令：","settings.copyJoin":"複製加入指令",
+"settings.pwMismatch":"兩次新密碼不一致","settings.pwChanged":"密碼已變更",
+"conn.title":"連線失敗",
+"conn.hint":"UI 後端無法連到 Headscale API，請確認 headscale 容器正常運作。",
+"err.not_logged_in":"尚未登入",
+"err.already_setup":"已經設定過密碼了，請直接登入",
+"err.rate_limited":"嘗試次數過多，請稍後再試",
+"err.rate_limited_login":"嘗試次數過多，請 5 分鐘後再試",
+"err.bad_setup_token":"設定碼不正確",
+"err.password_too_short":"密碼至少需要 8 個字元",
+"err.setup_needed":"尚未設定密碼，請先完成首次設定",
+"err.bad_password":"密碼不正確",
+"err.bad_current_password":"目前密碼不正確",
+"err.new_password_too_short":"新密碼至少需要 8 個字元",
+"err.name_empty":"名稱不能為空",
+"err.register_missing":"請提供 machine key 與使用者",
+"err.user_name_empty":"使用者名稱不能為空",
+"err.user_name_invalid":"使用者名稱只能包含英文字母、數字與 - _ . @",
+"err.expiration_invalid":"有效時間格式不正確",
+"err.expiration_too_long":"有效時間最多 6000 天",
+"err.headscale_unreachable":"無法連線 Headscale API"
+},
+"en":{
+"common.cancel":"Cancel","common.save":"Save","common.confirm":"Confirm","common.delete":"Delete",
+"common.rename":"Rename","common.copy":"Copy","common.copied":"Copied","common.copyPrompt":"Copy this text:",
+"common.refresh":"Refresh","common.updated":"Updated","common.language":"Language",
+"nav.dashboard":"Dashboard","nav.devices":"Devices","nav.add":"Add device","nav.users":"Users",
+"nav.keys":"Pre-auth Keys","nav.policy":"ACL Policy","nav.settings":"Settings","nav.logout":"Log out",
+"auth.setupHint":"First run: enter the setup code from deployment and set the admin password.",
+"auth.loginHint":"Enter the admin password to log in.",
+"auth.setupCode":"Setup code","auth.setupCodePh":"Paste the setup code",
+"auth.setPassword":"Set admin password (at least 8 characters)","auth.password":"Admin password",
+"auth.passwordAgain":"Enter the password again",
+"auth.setupBtn":"Finish setup and log in","auth.loginBtn":"Log in",
+"auth.pwMismatch":"The two passwords do not match",
+"dash.loginServer":"Login server: ","dash.totalDevices":"Total devices","dash.onlineDevices":"Online",
+"dash.offlineDevices":"Offline","dash.users":"Users","dash.pendingRoutes":"Pending routes",
+"dash.recentDevices":"Recently active devices",
+"table.device":"Device","table.user":"User","table.ip":"IP","table.routes":"Routes",
+"table.lastSeen":"Last seen","table.actions":"Actions",
+"dev.count":"{total} devices, showing {shown}",
+"dev.searchPh":"Search device name, user or IP…","dev.allUsers":"All users",
+"dev.empty":"No devices","dev.badgePending":"{route} pending","dev.online":"Online",
+"ago.justNow":"just now","ago.minutes":"{n} min ago","ago.hours":"{n} hr ago","ago.days":"{n} d ago",
+"node.renameTitle":"Rename device","node.renameLabel":"New name (letters, digits and - only)",
+"node.renamed":"Renamed",
+"node.tagsTitle":"Edit tags","node.tagsLabel":"Comma-separated tags, e.g. tag:server, tag:home",
+"node.tagsUpdated":"Tags updated",
+"node.expireTitle":"Expire device key",
+"node.expireText":"The key for device “{name}” will expire immediately; it must log in again to connect. Continue?",
+"node.expireBtn":"Expire","node.expired":"Key expired",
+"node.deleteTitle":"Delete device","node.deleteText":"Delete device “{name}”? This cannot be undone.",
+"node.deleted":"Deleted","node.routesBtn":"Routes","node.tagsBtn":"Tags",
+"node.routesTitle":"Approve routes — {name}",
+"node.routesHint":"Check the routes to approve. 0.0.0.0/0 or ::/0 means an exit node. Unchecking revokes approval.",
+"node.routesNone":"This device advertises no routes","node.routesUpdated":"Routes updated",
+"exp.label":"Valid for","exp.hour1":"1 hour","exp.day1":"1 day","exp.days":"{n} days",
+"exp.year1":"1 year","exp.years":"{n} years","exp.days6000":"6000 days (~16.4 years)",
+"exp.custom":"Custom days (max 6000)","exp.customPh":"Days, 1 to 6000",
+"exp.customErr":"Enter a whole number of days between 1 and 6000",
+"add.sub":"Pick either method",
+"add.tabKey":"Option 1: Pre-auth key (recommended)","add.tabReg":"Option 2: Paste machine key",
+"add.keyHint":"Generate a key and run one command on the new device; it joins automatically, no approval needed.",
+"add.userLabel":"Device owner",
+"add.reusable":"Reusable (share one key across devices)",
+"add.ephemeral":"Ephemeral (auto-delete when the device goes offline)",
+"add.generateKey":"Generate key","add.runOnDevice":"Run this on the new device:",
+"add.copyCommand":"Copy command",
+"add.keyOnce":"The key is shown only once — keep it safe. If it leaks, revoke it on the Pre-auth Keys page.",
+"add.regHint":"First run <span class=\"mono\">tailscale up --login-server {server}</span> on the new device. It prints an <span class=\"mono\">hskey-authreq-…</span> registration code or link; paste it below and pick the user to approve.",
+"add.regKeyLabel":"Registration code or link","add.regApprove":"Approve and join",
+"add.joined":"Device “{name}” has joined the tailnet.",
+"users.count":"{n} users","users.addTitle":"Add user",
+"users.namePh":"User name (letters, digits, -, _)","users.add":"Add",
+"users.deviceCount":"Devices","users.createdAt":"Created","users.added":"User added",
+"users.renameTitle":"Rename user","users.renameLabel":"New name (letters, digits, -, _, ., @)",
+"users.deleteTitle":"Delete user",
+"users.deleteText":"Delete user “{name}”? Their devices and keys may be affected. This cannot be undone.",
+"keys.sub":"Pre-authorized keys for devices joining the tailnet","keys.genTitle":"Generate a new key",
+"keys.userLabel":"User","keys.reusable":"Reusable",
+"keys.ephemeral":"Ephemeral (auto-delete device when offline)","keys.generate":"Generate",
+"keys.newKey":"New key:","keys.copyKey":"Copy key","keys.existing":"Existing keys ({n})",
+"keys.keyCol":"Key","keys.statusCol":"Status","keys.expiresCol":"Expires",
+"keys.statusExpired":"Expired","keys.statusUsed":"Used","keys.statusValid":"Valid",
+"keys.badgeReusable":"reusable","keys.empty":"No keys yet","keys.revoke":"Revoke",
+"keys.revokeTitle":"Revoke key","keys.revokeText":"The key stops working immediately. Continue?",
+"keys.revoked":"Revoked","keys.deleteTitle":"Delete key",
+"keys.deleteText":"Delete this key record?",
+"policy.sub":"Control which devices can reach which devices and ports (HuJSON)",
+"policy.loading":"Loading…","policy.loadErr":"Could not load the current policy: {msg}",
+"policy.fileMode":"Your Headscale is in file mode with no ACL file configured, so nothing is restricted. To enable ACLs, switch the Headscale policy mode to database or configure an ACL file path; that changes server settings, so back up first.",
+"policy.none":"No ACL policy is set (nothing is restricted). Paste a policy below and save to enable it.",
+"policy.check":"Validate","policy.save":"Save policy","policy.checkOk":"Format is valid ✓",
+"policy.saveTitle":"Save ACL policy",
+"policy.saveText":"The new policy takes effect immediately; a mistake can cut devices off from each other. Save anyway?",
+"policy.saveOk":"Policy saved and in effect ✓","policy.updated":"ACL policy updated",
+"settings.sub":"Admin account and system information","settings.changePw":"Change admin password",
+"settings.curPw":"Current password","settings.newPw":"New password (at least 8 characters)",
+"settings.newPwAgain":"Enter the new password again","settings.changeBtn":"Change password",
+"settings.sysInfo":"System information","settings.loginServer":"Login server: ",
+"settings.joinCmd":"Device join command: ","settings.copyJoin":"Copy join command",
+"settings.pwMismatch":"The two new passwords do not match","settings.pwChanged":"Password changed",
+"conn.title":"Connection failed",
+"conn.hint":"The UI backend cannot reach the Headscale API. Check that the headscale container is running.",
+"err.not_logged_in":"Not logged in",
+"err.already_setup":"A password is already set; please log in",
+"err.rate_limited":"Too many attempts; try again later",
+"err.rate_limited_login":"Too many attempts; try again in 5 minutes",
+"err.bad_setup_token":"Incorrect setup code",
+"err.password_too_short":"Password must be at least 8 characters",
+"err.setup_needed":"No password set yet; finish first-run setup first",
+"err.bad_password":"Incorrect password",
+"err.bad_current_password":"Current password is incorrect",
+"err.new_password_too_short":"New password must be at least 8 characters",
+"err.name_empty":"Name must not be empty",
+"err.register_missing":"Provide a machine key and a user",
+"err.user_name_empty":"User name must not be empty",
+"err.user_name_invalid":"User name may only contain letters, digits and - _ . @",
+"err.expiration_invalid":"Invalid validity period",
+"err.expiration_too_long":"Validity is at most 6000 days",
+"err.headscale_unreachable":"Cannot reach the Headscale API"
+}};
+function detectLang(){
+  try{const s=localStorage.getItem("hsui_lang");if(s&&I18N[s])return s}catch(e){}
+  return (navigator.language||"").toLowerCase().startsWith("zh")?"zh-TW":"en";
+}
+let lang=detectLang();
+function t(key,params){
+  let s=(I18N[lang]&&I18N[lang][key])||I18N["zh-TW"][key]||key;
+  if(params)for(const k in params)s=s.replaceAll("{"+k+"}",params[k]);
+  return s;
+}
+function langSelect(){
+  return `<select class="lang-sel" aria-label="${esc(t("common.language"))}" title="${esc(t("common.language"))}">
+    ${LANGS.map(([code,name])=>`<option value="${code}" ${lang===code?"selected":""}>${name}</option>`).join("")}
+  </select>`;
+}
+function bindLang(){
+  document.querySelectorAll(".lang-sel").forEach(sel=>sel.onchange=()=>setLang(sel.value));
+}
+function setLang(l){
+  if(!I18N[l])return;
+  try{localStorage.setItem("hsui_lang",l)}catch(e){}
+  if(l===lang)return;
+  lang=l;
+  document.documentElement.lang=l;
+  closeModal();
+  const saved={};
+  document.querySelectorAll("#app input[id],#app textarea[id],#app select[id]").forEach(el=>{
+    saved[el.id]=el.type==="checkbox"?el.checked:el.value;
+  });
+  if(state.view==="auth")renderAuth(state.setup);
+  else if(state.view==="conn")renderConn(state.connErr);
+  else render(state.page);
+  for(const id in saved){
+    const el=document.getElementById(id);if(!el)continue;
+    if(el.type==="checkbox")el.checked=saved[id];else el.value=saved[id];
+    if(el.id==="k-hours"&&el.onchange)el.onchange({target:el});
+  }
+}
+let state={serverUrl:"",nodes:[],users:[],keys:[],page:"dashboard",filterQ:"",filterUser:"",view:"",setup:false,connErr:""};
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 async function api(method,path,body){
   const r=await fetch(path,{method,headers:{"Content-Type":"application/json","X-Requested-With":"fetch"},body:body?JSON.stringify(body):undefined});
   let data={};try{data=await r.json()}catch(e){}
-  if(!r.ok)throw new Error(data.message||("HTTP "+r.status));
+  if(!r.ok){
+    let msg=data.message||("HTTP "+r.status);
+    if(data.code&&I18N[lang]["err."+data.code]){
+      msg=t("err."+data.code);
+      if(data.detail)msg+=": "+data.detail;
+    }
+    throw new Error(msg);
+  }
   return data;
 }
-function toast(msg){const t=document.createElement("div");t.className="toast";t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),3200)}
+function toast(msg){const tEl=document.createElement("div");tEl.className="toast";tEl.textContent=msg;document.body.appendChild(tEl);setTimeout(()=>tEl.remove(),3200)}
 function fmtTime(v){
   if(!v)return "—";
   let d;
   if(typeof v==="object"&&v.seconds)d=new Date(v.seconds*1000);
   else d=new Date(v);
   if(isNaN(d)||d.getFullYear()<2000)return "—";
-  return d.toLocaleString("zh-TW",{hour12:false});
+  return new Intl.DateTimeFormat(lang,{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false}).format(d);
 }
 function ago(v){
   if(!v)return "—";let d=(typeof v==="object"&&v.seconds)?new Date(v.seconds*1000):new Date(v);
   if(isNaN(d))return "—";const s=(Date.now()-d)/1000;
-  if(s<90)return "剛剛";if(s<3600)return Math.floor(s/60)+" 分鐘前";if(s<86400)return Math.floor(s/3600)+" 小時前";
-  return Math.floor(s/86400)+" 天前";
+  if(s<90)return t("ago.justNow");if(s<3600)return t("ago.minutes",{n:Math.floor(s/60)});
+  if(s<86400)return t("ago.hours",{n:Math.floor(s/3600)});
+  return t("ago.days",{n:Math.floor(s/86400)});
 }
 function isOnline(n){
   if(typeof n.online==="boolean")return n.online;
@@ -89,11 +343,11 @@ function isOnline(n){
 function userName(u){return u?(u.name||u.displayName||("#"+u.id)):"—"}
 function modal(html){$("#modal").innerHTML=`<div class="modal-bg"><div class="modal">${html}</div></div>`}
 function closeModal(){$("#modal").innerHTML=""}
-function confirmDlg(title,text,okLabel="確認",danger=false){
+function confirmDlg(title,text,okLabel,danger=false){
   return new Promise(res=>{
     modal(`<h2>${esc(title)}</h2><p class="muted">${esc(text)}</p>
-    <div class="actions"><button id="m-cancel">取消</button>
-    <button id="m-ok" class="${danger?"danger":"primary"}">${esc(okLabel)}</button></div>`);
+    <div class="actions"><button id="m-cancel">${esc(t("common.cancel"))}</button>
+    <button id="m-ok" class="${danger?"danger":"primary"}">${esc(okLabel||t("common.confirm"))}</button></div>`);
     $("#m-cancel").onclick=()=>{closeModal();res(false)};
     $("#m-ok").onclick=()=>{closeModal();res(true)};
   });
@@ -101,31 +355,34 @@ function confirmDlg(title,text,okLabel="確認",danger=false){
 function promptDlg(title,label,value=""){
   return new Promise(res=>{
     modal(`<h2>${esc(title)}</h2><label>${esc(label)}</label><input id="m-input" value="${esc(value)}">
-    <div class="actions"><button id="m-cancel">取消</button><button id="m-ok" class="primary">儲存</button></div>`);
+    <div class="actions"><button id="m-cancel">${esc(t("common.cancel"))}</button><button id="m-ok" class="primary">${esc(t("common.save"))}</button></div>`);
     const inp=$("#m-input");inp.focus();inp.select();
     $("#m-cancel").onclick=()=>{closeModal();res(null)};
     $("#m-ok").onclick=()=>{const v=inp.value;closeModal();res(v)};
     inp.onkeydown=e=>{if(e.key==="Enter")$("#m-ok").click()};
   });
 }
-async function copyText(t){try{await navigator.clipboard.writeText(t);toast("已複製")}catch(e){prompt("複製這段文字：",t)}}
+async function copyText(text){try{await navigator.clipboard.writeText(text);toast(t("common.copied"))}catch(e){prompt(t("common.copyPrompt"),text)}}
 /* ---------- auth screens ---------- */
 function renderAuth(setup){
+  state.view="auth";state.setup=setup;
   $("#app").innerHTML=`<div class="center-wrap"><div class="auth-card">
+    <div class="auth-lang">${langSelect()}</div>
     <h1>Head<span class="brand-scale">Scale</span>UI<span class="brand-a">A</span></h1>
-    <p class="muted">${setup?"首次使用：輸入部署時給你的設定碼，並設定管理員密碼。":"輸入管理員密碼登入。"}</p>
-    ${setup?`<label>設定碼</label><input id="a-token" autocomplete="off" placeholder="貼上設定碼">`:""}
-    <label>${setup?"設定管理員密碼（至少 8 字元）":"管理員密碼"}</label>
+    <p class="muted">${esc(setup?t("auth.setupHint"):t("auth.loginHint"))}</p>
+    ${setup?`<label>${esc(t("auth.setupCode"))}</label><input id="a-token" autocomplete="off" placeholder="${esc(t("auth.setupCodePh"))}">`:""}
+    <label>${esc(setup?t("auth.setPassword"):t("auth.password"))}</label>
     <input id="a-pw" type="password" autocomplete="${setup?"new-password":"current-password"}">
-    ${setup?`<label>再輸入一次密碼</label><input id="a-pw2" type="password" autocomplete="new-password">`:""}
+    ${setup?`<label>${esc(t("auth.passwordAgain"))}</label><input id="a-pw2" type="password" autocomplete="new-password">`:""}
     <div class="err" id="a-err"></div>
-    <button class="primary" id="a-go">${setup?"完成設定並登入":"登入"}</button>
+    <button class="primary" id="a-go">${esc(setup?t("auth.setupBtn"):t("auth.loginBtn"))}</button>
   </div></div>`;
+  bindLang();
   const go=async()=>{
     const err=$("#a-err");err.textContent="";
     try{
       if(setup){
-        if($("#a-pw").value!==$("#a-pw2").value)throw new Error("兩次密碼不一致");
+        if($("#a-pw").value!==$("#a-pw2").value)throw new Error(t("auth.pwMismatch"));
         await api("POST","/api/setup",{token:$("#a-token").value.trim(),password:$("#a-pw").value});
       }else{
         await api("POST","/api/login",{password:$("#a-pw").value});
@@ -137,15 +394,19 @@ function renderAuth(setup){
   document.querySelectorAll(".auth-card input").forEach(i=>i.onkeydown=e=>{if(e.key==="Enter")go()});
 }
 /* ---------- shell ---------- */
-const PAGES=[["dashboard","儀表板","▦"],["devices","裝置","▤"],["add","新增裝置","＋"],["users","使用者","◉"],["keys","Pre-auth Key","⚿"],["policy","ACL 政策","⛨"],["settings","設定","⚙"]];
+const PAGES=[["dashboard","nav.dashboard","▦"],["devices","nav.devices","▤"],["add","nav.add","＋"],["users","nav.users","◉"],["keys","nav.keys","⚿"],["policy","nav.policy","⛨"],["settings","nav.settings","⚙"]];
 function shell(content){
+  state.view="app";
   $("#app").innerHTML=`<div class="layout">
     <aside class="sidebar"><div class="logo">Head<span class="brand-scale">Scale</span>UI<span class="brand-a">A</span></div>
-      <nav class="nav">${PAGES.map(([id,name,icon])=>`<a href="#${id}" class="${state.page===id?"active":""}">${icon} ${name}</a>`).join("")}</nav>
+      <nav class="nav">${PAGES.map(([id,key,icon])=>`<a href="#${id}" class="${state.page===id?"active":""}">${icon} ${esc(t(key))}</a>`).join("")}</nav>
       <div class="spacer"></div>
-      <button id="logout">登出</button>
+      <div class="side-lang"><label for="side-lang-sel">${esc(t("common.language"))}</label>${langSelect()}</div>
+      <button id="logout">${esc(t("nav.logout"))}</button>
     </aside>
     <main class="main">${content}</main></div>`;
+  const sel=$(".side-lang .lang-sel");if(sel)sel.id="side-lang-sel";
+  bindLang();
   $("#logout").onclick=async()=>{await api("POST","/api/logout");location.hash="";boot()};
 }
 async function loadAll(){
@@ -160,38 +421,38 @@ function pendingRoutes(){
 function pageDashboard(){
   const on=state.nodes.filter(isOnline).length;
   const recent=[...state.nodes].sort((a,b)=>new Date(b.lastSeen||0)-new Date(a.lastSeen||0)).slice(0,8);
-  shell(`<h1>儀表板</h1><div class="sub">登入伺服器：<span class="mono">${esc(state.serverUrl)}</span></div>
+  shell(`<h1>${esc(t("nav.dashboard"))}</h1><div class="sub">${esc(t("dash.loginServer"))}<span class="mono">${esc(state.serverUrl)}</span></div>
   <div class="cards">
-    <div class="card"><div class="num">${state.nodes.length}</div><div class="lbl">裝置總數</div></div>
-    <div class="card"><div class="num" style="color:var(--ok)">${on}</div><div class="lbl">線上裝置</div></div>
-    <div class="card"><div class="num">${state.nodes.length-on}</div><div class="lbl">離線裝置</div></div>
-    <div class="card"><div class="num">${state.users.length}</div><div class="lbl">使用者</div></div>
-    <div class="card"><div class="num" style="color:${pendingRoutes()?"var(--warn)":"inherit"}">${pendingRoutes()}</div><div class="lbl">待核准路由</div></div>
+    <div class="card"><div class="num">${state.nodes.length}</div><div class="lbl">${esc(t("dash.totalDevices"))}</div></div>
+    <div class="card"><div class="num" style="color:var(--ok)">${on}</div><div class="lbl">${esc(t("dash.onlineDevices"))}</div></div>
+    <div class="card"><div class="num">${state.nodes.length-on}</div><div class="lbl">${esc(t("dash.offlineDevices"))}</div></div>
+    <div class="card"><div class="num">${state.users.length}</div><div class="lbl">${esc(t("dash.users"))}</div></div>
+    <div class="card"><div class="num" style="color:${pendingRoutes()?"var(--warn)":"inherit"}">${pendingRoutes()}</div><div class="lbl">${esc(t("dash.pendingRoutes"))}</div></div>
   </div>
-  <div class="panel"><h2>最近活動的裝置</h2>${nodeTable(recent,true)}</div>`);
+  <div class="panel"><h2>${esc(t("dash.recentDevices"))}</h2>${nodeTable(recent,true)}</div>`);
 }
 function routeBadges(n){
   const ap=new Set(n.approvedRoutes||[]);const av=n.availableRoutes||n.subnetRoutes||[];
   if(!av.length)return '<span class="muted">—</span>';
-  return av.map(r=>ap.has(r)?`<span class="badge ok">${esc(r)}</span>`:`<span class="badge warn">${esc(r)} 待核准</span>`).join("");
+  return av.map(r=>ap.has(r)?`<span class="badge ok">${esc(r)}</span>`:`<span class="badge warn">${esc(t("dev.badgePending",{route:r}))}</span>`).join("");
 }
 function nodeTable(nodes,compact=false){
-  if(!nodes.length)return '<p class="muted">沒有裝置</p>';
-  return `<table><tr><th>裝置</th><th>使用者</th><th>IP</th><th>路由</th><th>最後上線</th>${compact?"":"<th>操作</th>"}</tr>
+  if(!nodes.length)return `<p class="muted">${esc(t("dev.empty"))}</p>`;
+  return `<table><tr><th>${esc(t("table.device"))}</th><th>${esc(t("table.user"))}</th><th>${esc(t("table.ip"))}</th><th>${esc(t("table.routes"))}</th><th>${esc(t("table.lastSeen"))}</th>${compact?"":`<th>${esc(t("table.actions"))}</th>`}</tr>
   ${nodes.map(n=>`<tr>
     <td><span class="dot ${isOnline(n)?"on":""}"></span><b>${esc(n.givenName||n.name)}</b>
       ${n.givenName&&n.name&&n.givenName!==n.name?`<div class="muted">${esc(n.name)}</div>`:""}
-      ${(n.tags||[]).map(t=>`<span class="badge">${esc(t)}</span>`).join("")}</td>
+      ${(n.tags||[]).map(tag=>`<span class="badge">${esc(tag)}</span>`).join("")}</td>
     <td>${esc(userName(n.user))}</td>
     <td class="mono">${(n.ipAddresses||[]).map(esc).join("<br>")}</td>
     <td>${routeBadges(n)}</td>
-    <td>${isOnline(n)?'<span style="color:var(--ok)">線上</span>':ago(n.lastSeen)}<div class="muted">${fmtTime(n.lastSeen)}</div></td>
+    <td>${isOnline(n)?`<span style="color:var(--ok)">${esc(t("dev.online"))}</span>`:ago(n.lastSeen)}<div class="muted">${fmtTime(n.lastSeen)}</div></td>
     ${compact?"":`<td><div class="row-actions">
-      <button class="small" data-act="routes" data-id="${n.id}">路由</button>
-      <button class="small" data-act="rename" data-id="${n.id}">改名</button>
-      <button class="small" data-act="tags" data-id="${n.id}">標籤</button>
-      <button class="small" data-act="expire" data-id="${n.id}">設為過期</button>
-      <button class="small danger" data-act="delete" data-id="${n.id}">刪除</button>
+      <button class="small" data-act="routes" data-id="${n.id}">${esc(t("node.routesBtn"))}</button>
+      <button class="small" data-act="rename" data-id="${n.id}">${esc(t("common.rename"))}</button>
+      <button class="small" data-act="tags" data-id="${n.id}">${esc(t("node.tagsBtn"))}</button>
+      <button class="small" data-act="expire" data-id="${n.id}">${esc(t("node.expireBtn"))}</button>
+      <button class="small danger" data-act="delete" data-id="${n.id}">${esc(t("common.delete"))}</button>
     </div></td>`}
   </tr>`).join("")}</table>`;
 }
@@ -201,19 +462,19 @@ function pageDevices(){
     if(state.filterUser&&String(n.user?.id)!==state.filterUser)return false;
     if(q&&!((n.givenName||"")+" "+(n.name||"")+" "+userName(n.user)+" "+(n.ipAddresses||[]).join(" ")).toLowerCase().includes(q))return false;
     return true;
-  }).sort((a,b)=>(isOnline(b)-isOnline(a))||String(a.givenName||a.name).localeCompare(String(b.givenName||b.name)));
-  shell(`<h1>裝置</h1><div class="sub">共 ${state.nodes.length} 台，顯示 ${nodes.length} 台</div>
+  }).sort((a,b)=>(isOnline(b)-isOnline(a))||String(a.givenName||a.name).localeCompare(String(b.givenName||b.name),lang));
+  shell(`<h1>${esc(t("nav.devices"))}</h1><div class="sub">${esc(t("dev.count",{total:state.nodes.length,shown:nodes.length}))}</div>
   <div class="toolbar">
-    <input id="f-q" placeholder="搜尋裝置名稱、使用者或 IP…" value="${esc(state.filterQ)}">
-    <select id="f-user"><option value="">全部使用者</option>
+    <input id="f-q" placeholder="${esc(t("dev.searchPh"))}" value="${esc(state.filterQ)}">
+    <select id="f-user"><option value="">${esc(t("dev.allUsers"))}</option>
       ${state.users.map(u=>`<option value="${u.id}" ${state.filterUser===String(u.id)?"selected":""}>${esc(userName(u))}</option>`).join("")}
     </select>
-    <button id="f-refresh">重新整理</button>
+    <button id="f-refresh">${esc(t("common.refresh"))}</button>
   </div>
   <div class="panel">${nodeTable(nodes)}</div>`);
-  $("#f-q").oninput=e=>{state.filterQ=e.target.value;const v=e.target.value,pos=e.target.selectionStart;pageDevices();const i=$("#f-q");i.focus();i.setSelectionRange(pos,pos)};
+  $("#f-q").oninput=e=>{state.filterQ=e.target.value;const pos=e.target.selectionStart;pageDevices();const i=$("#f-q");i.focus();i.setSelectionRange(pos,pos)};
   $("#f-user").onchange=e=>{state.filterUser=e.target.value;pageDevices()};
-  $("#f-refresh").onclick=async()=>{await loadAll();pageDevices();toast("已更新")};
+  $("#f-refresh").onclick=async()=>{await loadAll();pageDevices();toast(t("common.updated"))};
   document.querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>nodeAction(b.dataset.act,b.dataset.id));
 }
 async function refresh(page){await loadAll();render(page)}
@@ -222,29 +483,29 @@ async function nodeAction(act,id){
   const name=n.givenName||n.name;
   try{
     if(act==="rename"){
-      const v=await promptDlg("裝置改名","新名稱（只能用英文字母、數字與 -）",name);
-      if(!v)return;await api("POST",`/api/nodes/${id}/rename`,{name:v.trim()});toast("已改名");
+      const v=await promptDlg(t("node.renameTitle"),t("node.renameLabel"),name);
+      if(!v)return;await api("POST",`/api/nodes/${id}/rename`,{name:v.trim()});toast(t("node.renamed"));
     }else if(act==="tags"){
-      const v=await promptDlg("編輯標籤","標籤以逗號分隔，例如 tag:server, tag:home",(n.tags||[]).join(", "));
+      const v=await promptDlg(t("node.tagsTitle"),t("node.tagsLabel"),(n.tags||[]).join(", "));
       if(v===null)return;
-      await api("POST",`/api/nodes/${id}/tags`,{tags:v.split(",").map(s=>s.trim()).filter(Boolean)});toast("標籤已更新");
+      await api("POST",`/api/nodes/${id}/tags`,{tags:v.split(",").map(s=>s.trim()).filter(Boolean)});toast(t("node.tagsUpdated"));
     }else if(act==="expire"){
-      if(!await confirmDlg("設為過期",`裝置「${name}」的金鑰會立即過期，需要重新登入才能連線。確定嗎？`,"設為過期"))return;
-      await api("POST",`/api/nodes/${id}/expire`);toast("已設為過期");
+      if(!await confirmDlg(t("node.expireTitle"),t("node.expireText",{name}),t("node.expireBtn")))return;
+      await api("POST",`/api/nodes/${id}/expire`);toast(t("node.expired"));
     }else if(act==="delete"){
-      if(!await confirmDlg("刪除裝置",`確定要刪除裝置「${name}」嗎？此操作無法復原。`,"刪除",true))return;
-      await api("DELETE",`/api/nodes/${id}`);toast("已刪除");
+      if(!await confirmDlg(t("node.deleteTitle"),t("node.deleteText",{name}),t("common.delete"),true))return;
+      await api("DELETE",`/api/nodes/${id}`);toast(t("node.deleted"));
     }else if(act==="routes"){
       const ap=new Set(n.approvedRoutes||[]);const av=n.availableRoutes||n.subnetRoutes||[];
-      if(!av.length){toast("這台裝置沒有宣告任何路由");return}
-      modal(`<h2>路由核准 — ${esc(name)}</h2>
-        <p class="muted">勾選要核准的路由。0.0.0.0/0 或 ::/0 代表 exit node（出口節點）。取消勾選即撤銷核准。</p>
+      if(!av.length){toast(t("node.routesNone"));return}
+      modal(`<h2>${esc(t("node.routesTitle",{name}))}</h2>
+        <p class="muted">${esc(t("node.routesHint"))}</p>
         ${av.map(r=>`<label class="check"><input type="checkbox" class="route-cb" value="${esc(r)}" ${ap.has(r)?"checked":""}> <span class="mono">${esc(r)}</span>${(r==="0.0.0.0/0"||r==="::/0")?' <span class="badge warn">exit node</span>':""}</label>`).join("")}
-        <div class="actions"><button id="m-cancel">取消</button><button id="m-ok" class="primary">儲存</button></div>`);
+        <div class="actions"><button id="m-cancel">${esc(t("common.cancel"))}</button><button id="m-ok" class="primary">${esc(t("common.save"))}</button></div>`);
       $("#m-cancel").onclick=closeModal;
       $("#m-ok").onclick=async()=>{
         const routes=[...document.querySelectorAll(".route-cb:checked")].map(c=>c.value);
-        try{await api("POST",`/api/nodes/${id}/approve-routes`,{routes});closeModal();toast("路由已更新");await refresh("devices")}
+        try{await api("POST",`/api/nodes/${id}/approve-routes`,{routes});closeModal();toast(t("node.routesUpdated"));await refresh("devices")}
         catch(e){toast(e.message)}
       };
       return;
@@ -256,15 +517,15 @@ function userOptions(sel=""){
   return state.users.map(u=>`<option value="${u.id}" data-name="${esc(userName(u))}" ${String(sel)===String(u.id)?"selected":""}>${esc(userName(u))}</option>`).join("");
 }
 function expField(){
-  return `<label>有效時間</label><select id="k-hours">
-    <option value="1">1 小時</option><option value="24" selected>1 天</option>
-    <option value="168">7 天</option><option value="720">30 天</option>
-    <option value="2160">90 天</option><option value="8760">1 年</option>
-    <option value="43800">5 年</option><option value="87600">10 年</option>
-    <option value="144000">6000 天（約 16.4 年）</option>
-    <option value="custom">自訂天數（最多 6000 天）</option></select>
+  return `<label>${esc(t("exp.label"))}</label><select id="k-hours">
+    <option value="1">${esc(t("exp.hour1"))}</option><option value="24" selected>${esc(t("exp.day1"))}</option>
+    <option value="168">${esc(t("exp.days",{n:7}))}</option><option value="720">${esc(t("exp.days",{n:30}))}</option>
+    <option value="2160">${esc(t("exp.days",{n:90}))}</option><option value="8760">${esc(t("exp.year1"))}</option>
+    <option value="43800">${esc(t("exp.years",{n:5}))}</option><option value="87600">${esc(t("exp.years",{n:10}))}</option>
+    <option value="144000">${esc(t("exp.days6000"))}</option>
+    <option value="custom">${esc(t("exp.custom"))}</option></select>
   <div id="k-custom-wrap" style="display:none;margin-top:10px">
-    <input id="k-custom-days" type="number" min="1" max="6000" step="1" placeholder="輸入天數，1 到 6000">
+    <input id="k-custom-days" type="number" min="1" max="6000" step="1" placeholder="${esc(t("exp.customPh"))}">
   </div>`;
 }
 function bindExp(){
@@ -274,22 +535,22 @@ function expHours(){
   const v=$("#k-hours").value;
   if(v!=="custom")return Number(v);
   const d=Number($("#k-custom-days").value);
-  if(!Number.isInteger(d)||d<1||d>6000)throw new Error("自訂天數請輸入 1 到 6000 的整數");
+  if(!Number.isInteger(d)||d<1||d>6000)throw new Error(t("exp.customErr"));
   return d*24;
 }
 function pageAdd(){
-  shell(`<h1>新增裝置</h1><div class="sub">兩種方式，選一種即可</div>
-  <div class="steps"><div class="active" id="tab-key">方式一：Pre-auth Key（推薦）</div><div id="tab-reg">方式二：貼 Machine Key 核准</div></div>
+  shell(`<h1>${esc(t("nav.add"))}</h1><div class="sub">${esc(t("add.sub"))}</div>
+  <div class="steps"><div class="active" id="tab-key">${esc(t("add.tabKey"))}</div><div id="tab-reg">${esc(t("add.tabReg"))}</div></div>
   <div class="panel" id="add-body"></div>`);
-  const showKey=()=>{
+  const showKey=()=>{state.addTab="key";
     $("#tab-key").classList.add("active");$("#tab-reg").classList.remove("active");
     $("#add-body").innerHTML=`
-      <p class="muted">產生一把金鑰，在新裝置上執行一行指令就自動加入，不用回來核准。</p>
-      <label>裝置屬於哪位使用者</label><select id="k-user">${userOptions()}</select>
+      <p class="muted">${esc(t("add.keyHint"))}</p>
+      <label>${esc(t("add.userLabel"))}</label><select id="k-user">${userOptions()}</select>
       ${expField()}
-      <label class="check"><input type="checkbox" id="k-reusable"> 可重複使用（多台裝置共用同一把）</label>
-      <label class="check"><input type="checkbox" id="k-ephemeral"> Ephemeral（裝置離線後自動刪除）</label>
-      <div style="margin-top:18px"><button class="primary" id="k-go">產生金鑰</button></div>
+      <label class="check"><input type="checkbox" id="k-reusable"> ${esc(t("add.reusable"))}</label>
+      <label class="check"><input type="checkbox" id="k-ephemeral"> ${esc(t("add.ephemeral"))}</label>
+      <div style="margin-top:18px"><button class="primary" id="k-go">${esc(t("add.generateKey"))}</button></div>
       <div id="k-result"></div>`;
     bindExp();
     $("#k-go").onclick=async()=>{
@@ -298,87 +559,86 @@ function pageAdd(){
           expirationHours:expHours(),reusable:$("#k-reusable").checked,ephemeral:$("#k-ephemeral").checked});
         const key=d.preAuthKey?.key||"";
         const cmd=`tailscale up --login-server ${state.serverUrl} --authkey ${key}`;
-        $("#k-result").innerHTML=`<label>在新裝置上執行：</label><div class="cmd mono">${esc(cmd)}</div>
-          <button class="small" id="k-copy">複製指令</button>
-          <p class="muted">金鑰只顯示這一次，請妥善保管；外洩時到 Pre-auth Key 頁面撤銷。</p>`;
+        $("#k-result").innerHTML=`<label>${esc(t("add.runOnDevice"))}</label><div class="cmd mono">${esc(cmd)}</div>
+          <button class="small" id="k-copy">${esc(t("add.copyCommand"))}</button>
+          <p class="muted">${esc(t("add.keyOnce"))}</p>`;
         $("#k-copy").onclick=()=>copyText(cmd);
         await loadAll();
       }catch(e){toast(e.message)}
     };
   };
-  const showReg=()=>{
+  const showReg=()=>{state.addTab="reg";
     $("#tab-reg").classList.add("active");$("#tab-key").classList.remove("active");
     $("#add-body").innerHTML=`
-      <p class="muted">在新裝置先執行 <span class="mono">tailscale up --login-server ${esc(state.serverUrl)}</span>，
-      它會顯示一串 <span class="mono">hskey-authreq-…</span> 註冊碼或連結，貼到下面並選擇使用者即可核准。</p>
-      <label>註冊碼或註冊連結</label><input id="r-key" placeholder="hskey-authreq-…" autocomplete="off">
-      <label>裝置屬於哪位使用者</label><select id="r-user">${userOptions()}</select>
-      <div style="margin-top:18px"><button class="primary" id="r-go">核准並加入</button></div>
+      <p class="muted">${t("add.regHint",{server:esc(state.serverUrl)})}</p>
+      <label>${esc(t("add.regKeyLabel"))}</label><input id="r-key" placeholder="hskey-authreq-…" autocomplete="off">
+      <label>${esc(t("add.userLabel"))}</label><select id="r-user">${userOptions()}</select>
+      <div style="margin-top:18px"><button class="primary" id="r-go">${esc(t("add.regApprove"))}</button></div>
       <div id="r-result"></div>`;
     $("#r-go").onclick=async()=>{
       const sel=$("#r-user");const opt=sel.options[sel.selectedIndex];
       try{
         const d=await api("POST","/api/register",{key:$("#r-key").value.trim(),userId:sel.value,userName:opt.dataset.name});
-        $("#r-result").innerHTML=`<div class="okmsg">裝置「${esc(d.node?.givenName||d.node?.name||"")}」已加入 tailnet。</div>`;
+        $("#r-result").innerHTML=`<div class="okmsg">${esc(t("add.joined",{name:d.node?.givenName||d.node?.name||""}))}</div>`;
         await loadAll();
       }catch(e){$("#r-result").innerHTML=`<div class="err">${esc(e.message)}</div>`}
     };
   };
-  $("#tab-key").onclick=showKey;$("#tab-reg").onclick=showReg;showKey();
+  $("#tab-key").onclick=showKey;$("#tab-reg").onclick=showReg;if(state.addTab==="reg")showReg();else showKey();
 }
 function pageUsers(){
-  shell(`<h1>使用者</h1><div class="sub">共 ${state.users.length} 位</div>
-  <div class="panel"><h2>新增使用者</h2>
-    <div class="toolbar"><input id="u-name" placeholder="使用者名稱（英文字母、數字、-、_）">
-    <button class="primary" id="u-go">新增</button></div></div>
-  <div class="panel"><table><tr><th>使用者</th><th>裝置數</th><th>建立時間</th><th>操作</th></tr>
+  shell(`<h1>${esc(t("nav.users"))}</h1><div class="sub">${esc(t("users.count",{n:state.users.length}))}</div>
+  <div class="panel"><h2>${esc(t("users.addTitle"))}</h2>
+    <div class="toolbar"><input id="u-name" placeholder="${esc(t("users.namePh"))}">
+    <button class="primary" id="u-go">${esc(t("users.add"))}</button></div></div>
+  <div class="panel"><table><tr><th>${esc(t("table.user"))}</th><th>${esc(t("users.deviceCount"))}</th><th>${esc(t("users.createdAt"))}</th><th>${esc(t("table.actions"))}</th></tr>
   ${state.users.map(u=>`<tr><td><b>${esc(userName(u))}</b>${u.email?`<div class="muted">${esc(u.email)}</div>`:""}</td>
     <td>${state.nodes.filter(n=>String(n.user?.id)===String(u.id)).length}</td>
     <td>${fmtTime(u.createdAt)}</td>
-    <td><button class="small" data-rename-user="${u.id}" data-name="${esc(userName(u))}">改名</button>
-    <button class="small danger" data-del-user="${u.id}" data-name="${esc(userName(u))}">刪除</button></td></tr>`).join("")}
+    <td><button class="small" data-rename-user="${u.id}" data-name="${esc(userName(u))}">${esc(t("common.rename"))}</button>
+    <button class="small danger" data-del-user="${u.id}" data-name="${esc(userName(u))}">${esc(t("common.delete"))}</button></td></tr>`).join("")}
   </table></div>`);
   $("#u-go").onclick=async()=>{
     const name=$("#u-name").value.trim();if(!name)return;
-    try{await api("POST","/api/users",{name});toast("使用者已新增");await refresh("users")}catch(e){toast(e.message)}
+    try{await api("POST","/api/users",{name});toast(t("users.added"));await refresh("users")}catch(e){toast(e.message)}
   };
   document.querySelectorAll("[data-rename-user]").forEach(b=>b.onclick=async()=>{
-    const v=await promptDlg("使用者改名","新名稱（英文字母、數字、-、_、.、@）",b.dataset.name);
+    const v=await promptDlg(t("users.renameTitle"),t("users.renameLabel"),b.dataset.name);
     if(!v||v.trim()===b.dataset.name)return;
-    try{await api("POST",`/api/users/${b.dataset.renameUser}/rename`,{name:v.trim()});toast("已改名");await refresh("users")}catch(e){toast(e.message)}
+    try{await api("POST",`/api/users/${b.dataset.renameUser}/rename`,{name:v.trim()});toast(t("node.renamed"));await refresh("users")}catch(e){toast(e.message)}
   });
   document.querySelectorAll("[data-del-user]").forEach(b=>b.onclick=async()=>{
-    if(!await confirmDlg("刪除使用者",`確定要刪除使用者「${b.dataset.name}」嗎？其裝置與金鑰可能受影響，此操作無法復原。`,"刪除",true))return;
-    try{await api("DELETE",`/api/users/${b.dataset.delUser}`);toast("已刪除");await refresh("users")}catch(e){toast(e.message)}
+    if(!await confirmDlg(t("users.deleteTitle"),t("users.deleteText",{name:b.dataset.name}),t("common.delete"),true))return;
+    try{await api("DELETE",`/api/users/${b.dataset.delUser}`);toast(t("node.deleted"));await refresh("users")}catch(e){toast(e.message)}
   });
 }
 function keyStatus(k){
   const exp=k.expiration?new Date(k.expiration):null;
-  if(exp&&exp<new Date())return '<span class="badge bad">已過期</span>';
-  if(k.used&&!k.reusable)return '<span class="badge">已使用</span>';
-  return '<span class="badge ok">有效</span>';
+  if(exp&&exp<new Date())return `<span class="badge bad">${esc(t("keys.statusExpired"))}</span>`;
+  if(k.used&&!k.reusable)return `<span class="badge">${esc(t("keys.statusUsed"))}</span>`;
+  return `<span class="badge ok">${esc(t("keys.statusValid"))}</span>`;
 }
 function pageKeys(){
   const keys=[...state.keys].sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0));
-  shell(`<h1>Pre-auth Key</h1><div class="sub">裝置加入 tailnet 用的預先授權金鑰</div>
-  <div class="panel"><h2>產生新金鑰</h2>
-    <label>使用者</label><select id="k-user">${userOptions()}</select>
+  shell(`<h1>${esc(t("nav.keys"))}</h1><div class="sub">${esc(t("keys.sub"))}</div>
+  <div class="panel"><h2>${esc(t("keys.genTitle"))}</h2>
+    <label>${esc(t("keys.userLabel"))}</label><select id="k-user">${userOptions()}</select>
     ${expField()}
-    <label class="check"><input type="checkbox" id="k-reusable"> 可重複使用</label>
-    <label class="check"><input type="checkbox" id="k-ephemeral"> Ephemeral（離線自動刪除裝置）</label>
-    <div style="margin-top:16px"><button class="primary" id="k-go">產生</button></div>
+    <label class="check"><input type="checkbox" id="k-reusable"> ${esc(t("keys.reusable"))}</label>
+    <label class="check"><input type="checkbox" id="k-ephemeral"> ${esc(t("keys.ephemeral"))}</label>
+    <div style="margin-top:16px"><button class="primary" id="k-go">${esc(t("keys.generate"))}</button></div>
     <div id="k-result"></div></div>
-  <div class="panel"><h2>現有金鑰（${keys.length}）</h2>
-  ${keys.length?`<table><tr><th>金鑰</th><th>使用者</th><th>狀態</th><th>到期</th><th>操作</th></tr>
+  <div class="panel"><h2>${esc(t("keys.existing",{n:keys.length}))}</h2>
+  ${keys.length?`<table><tr><th>${esc(t("keys.keyCol"))}</th><th>${esc(t("table.user"))}</th><th>${esc(t("keys.statusCol"))}</th><th>${esc(t("keys.expiresCol"))}</th><th>${esc(t("table.actions"))}</th></tr>
   ${keys.map(k=>`<tr><td class="mono">${esc((k.key||"").slice(0,18))}…</td>
     <td>${esc(userName(k.user))}</td>
-    <td>${keyStatus(k)} ${k.reusable?'<span class="badge">可重複</span>':""} ${k.ephemeral?'<span class="badge">ephemeral</span>':""}</td>
+    <td>${keyStatus(k)} ${k.reusable?`<span class="badge">${esc(t("keys.badgeReusable"))}</span>`:""} ${k.ephemeral?'<span class="badge">ephemeral</span>':""}</td>
     <td>${fmtTime(k.expiration)}</td>
     <td><div class="row-actions">
-      <button class="small" data-copy-key="${esc(k.key||"")}">複製</button>
-      <button class="small" data-expire-key="${k.id}">撤銷</button>
-      <button class="small danger" data-del-key="${k.id}">刪除</button>
-    </div></td></tr>`).join("")}</table>`:'<p class="muted">目前沒有金鑰</p>'}
+      <button class="small" data-copy-key="${esc(k.key||"")}">${esc(t("common.copy"))}</button>
+      <button class="small" data-expire-key="${k.id}">${esc(t("keys.revoke"))}</button>
+      <button class="small danger" data-del-key="${k.id}">${esc(t("common.delete"))}</button>
+    </div></td></tr>`).join("")}</table>`:`<p class="muted">${esc(t("keys.empty"))}</p>`}
   </div>`);
   bindExp();
   $("#k-go").onclick=async()=>{
@@ -386,71 +646,75 @@ function pageKeys(){
       const d=await api("POST","/api/preauthkeys",{userId:$("#k-user").value,expirationHours:expHours(),
         reusable:$("#k-reusable").checked,ephemeral:$("#k-ephemeral").checked});
       const key=d.preAuthKey?.key||"";
-      $("#k-result").innerHTML=`<label>新金鑰：</label><div class="cmd mono">${esc(key)}</div><button class="small" id="k-copy">複製金鑰</button>`;
+      $("#k-result").innerHTML=`<label>${esc(t("keys.newKey"))}</label><div class="cmd mono">${esc(key)}</div><button class="small" id="k-copy">${esc(t("keys.copyKey"))}</button>`;
       $("#k-copy").onclick=()=>copyText(key);
       await loadAll();
     }catch(e){toast(e.message)}
   };
   document.querySelectorAll("[data-copy-key]").forEach(b=>b.onclick=()=>copyText(b.dataset.copyKey));
   document.querySelectorAll("[data-expire-key]").forEach(b=>b.onclick=async()=>{
-    if(!await confirmDlg("撤銷金鑰","撤銷後這把金鑰立即失效，確定嗎？","撤銷"))return;
-    try{await api("POST",`/api/preauthkeys/${b.dataset.expireKey}/expire`);toast("已撤銷");await refresh("keys")}catch(e){toast(e.message)}
+    if(!await confirmDlg(t("keys.revokeTitle"),t("keys.revokeText"),t("keys.revoke")))return;
+    try{await api("POST",`/api/preauthkeys/${b.dataset.expireKey}/expire`);toast(t("keys.revoked"));await refresh("keys")}catch(e){toast(e.message)}
   });
   document.querySelectorAll("[data-del-key]").forEach(b=>b.onclick=async()=>{
-    if(!await confirmDlg("刪除金鑰","確定要刪除這把金鑰的紀錄嗎？","刪除",true))return;
-    try{await api("DELETE",`/api/preauthkeys/${b.dataset.delKey}`);toast("已刪除");await refresh("keys")}catch(e){toast(e.message)}
+    if(!await confirmDlg(t("keys.deleteTitle"),t("keys.deleteText"),t("common.delete"),true))return;
+    try{await api("DELETE",`/api/preauthkeys/${b.dataset.delKey}`);toast(t("node.deleted"));await refresh("keys")}catch(e){toast(e.message)}
   });
 }
 async function pagePolicy(){
-  shell(`<h1>ACL 政策</h1><div class="sub">控制哪些裝置可以連到哪些裝置與 port（HuJSON 格式）</div>
-  <div class="panel"><div id="p-body"><p class="muted">載入中…</p></div></div>`);
+  shell(`<h1>${esc(t("nav.policy"))}</h1><div class="sub">${esc(t("policy.sub"))}</div>
+  <div class="panel"><div id="p-body"><p class="muted">${esc(t("policy.loading"))}</p></div></div>`);
   let data;
   try{data=await api("GET","/api/policy")}catch(e){
-    $("#p-body").innerHTML=`<div class="err">無法讀取目前政策：${esc(e.message)}</div>
-    <p class="muted">你的 Headscale 目前是 file 模式且沒有指定 ACL 檔案，等於不限制任何連線。
-    若要啟用 ACL，需要先在 Headscale 設定把 policy mode 改為 database，或指定 ACL 檔案路徑；這一步需要改伺服器設定，建議先備份再進行。</p>`;
+    if(state.page!=="policy")return;
+    $("#p-body").innerHTML=`<div class="err">${esc(t("policy.loadErr",{msg:e.message}))}</div>
+    <p class="muted">${esc(t("policy.fileMode"))}</p>`;
     return;
   }
+  if(state.page!=="policy")return;
   const current=data.policy||"";
+  const savedText=state.policyDraft;
   $("#p-body").innerHTML=`
-    ${current?"":'<p class="muted">目前沒有設定 ACL 政策（不限制連線）。在下方貼上政策並儲存即可啟用。</p>'}
-    <textarea class="policy" id="p-text" spellcheck="false" placeholder='{\n  "acls": [\n    { "action": "accept", "src": ["*"], "dst": ["*:*"] }\n  ]\n}'>${esc(current)}</textarea>
+    ${current?"":`<p class="muted">${esc(t("policy.none"))}</p>`}
+    <textarea class="policy" id="p-text" spellcheck="false" placeholder='{&#10;  "acls": [&#10;    { "action": "accept", "src": ["*"], "dst": ["*:*"] }&#10;  ]&#10;}'></textarea>
     <div class="err" id="p-err"></div><div class="okmsg" id="p-ok"></div>
     <div class="actions" style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px">
-      <button id="p-check">驗證格式</button>
-      <button class="primary" id="p-save">儲存政策</button>
+      <button id="p-check">${esc(t("policy.check"))}</button>
+      <button class="primary" id="p-save">${esc(t("policy.save"))}</button>
     </div>`;
+  $("#p-text").value=savedText!=null?savedText:current;
+  $("#p-text").oninput=e=>{state.policyDraft=e.target.value};
   $("#p-check").onclick=async()=>{
     $("#p-err").textContent="";$("#p-ok").textContent="";
-    try{await api("POST","/api/policy/check",{policy:$("#p-text").value});$("#p-ok").textContent="格式正確 ✓"}
+    try{await api("POST","/api/policy/check",{policy:$("#p-text").value});$("#p-ok").textContent=t("policy.checkOk")}
     catch(e){$("#p-err").textContent=e.message}
   };
   $("#p-save").onclick=async()=>{
-    if(!await confirmDlg("儲存 ACL 政策","新政策會立即生效，寫錯可能讓裝置互相連不上。確定要儲存嗎？","儲存"))return;
+    if(!await confirmDlg(t("policy.saveTitle"),t("policy.saveText"),t("common.save")))return;
     $("#p-err").textContent="";$("#p-ok").textContent="";
-    try{await api("PUT","/api/policy",{policy:$("#p-text").value});$("#p-ok").textContent="政策已儲存並生效 ✓";toast("ACL 政策已更新")}
+    try{await api("PUT","/api/policy",{policy:$("#p-text").value});state.policyDraft=null;$("#p-ok").textContent=t("policy.saveOk");toast(t("policy.updated"))}
     catch(e){$("#p-err").textContent=e.message}
   };
 }
 function pageSettings(){
-  shell(`<h1>設定</h1><div class="sub">管理員帳號與系統資訊</div>
-  <div class="panel"><h2>變更管理員密碼</h2>
-    <label>目前密碼</label><input id="s-cur" type="password" autocomplete="current-password">
-    <label>新密碼（至少 8 字元）</label><input id="s-new" type="password" autocomplete="new-password">
-    <label>再輸入一次新密碼</label><input id="s-new2" type="password" autocomplete="new-password">
+  shell(`<h1>${esc(t("nav.settings"))}</h1><div class="sub">${esc(t("settings.sub"))}</div>
+  <div class="panel"><h2>${esc(t("settings.changePw"))}</h2>
+    <label>${esc(t("settings.curPw"))}</label><input id="s-cur" type="password" autocomplete="current-password">
+    <label>${esc(t("settings.newPw"))}</label><input id="s-new" type="password" autocomplete="new-password">
+    <label>${esc(t("settings.newPwAgain"))}</label><input id="s-new2" type="password" autocomplete="new-password">
     <div class="err" id="s-err"></div>
-    <div style="margin-top:16px"><button class="primary" id="s-go">變更密碼</button></div></div>
-  <div class="panel"><h2>系統資訊</h2>
-    <p class="muted">登入伺服器：<span class="mono">${esc(state.serverUrl)}</span><br>
-    裝置加入指令：<span class="mono">tailscale up --login-server ${esc(state.serverUrl)}</span></p>
-    <button class="small" id="s-copy">複製加入指令</button></div>`);
+    <div style="margin-top:16px"><button class="primary" id="s-go">${esc(t("settings.changeBtn"))}</button></div></div>
+  <div class="panel"><h2>${esc(t("settings.sysInfo"))}</h2>
+    <p class="muted">${esc(t("settings.loginServer"))}<span class="mono">${esc(state.serverUrl)}</span><br>
+    ${esc(t("settings.joinCmd"))}<span class="mono">tailscale up --login-server ${esc(state.serverUrl)}</span></p>
+    <button class="small" id="s-copy">${esc(t("settings.copyJoin"))}</button></div>`);
   $("#s-copy").onclick=()=>copyText(`tailscale up --login-server ${state.serverUrl}`);
   $("#s-go").onclick=async()=>{
     $("#s-err").textContent="";
-    if($("#s-new").value!==$("#s-new2").value){$("#s-err").textContent="兩次新密碼不一致";return}
+    if($("#s-new").value!==$("#s-new2").value){$("#s-err").textContent=t("settings.pwMismatch");return}
     try{
       await api("POST","/api/change-password",{current:$("#s-cur").value,password:$("#s-new").value});
-      toast("密碼已變更");render("settings");
+      toast(t("settings.pwChanged"));render("settings");
     }catch(e){$("#s-err").textContent=e.message}
   };
 }
@@ -458,19 +722,21 @@ function render(page){
   state.page=page||"dashboard";
   ({dashboard:pageDashboard,devices:pageDevices,add:pageAdd,users:pageUsers,keys:pageKeys,policy:pagePolicy,settings:pageSettings}[state.page]||pageDashboard)();
 }
+function renderConn(msg){
+  state.view="conn";state.connErr=msg;
+  shell(`<h1>${esc(t("conn.title"))}</h1><div class="panel"><div class="err">${esc(msg)}</div>
+  <p class="muted">${esc(t("conn.hint"))}</p></div>`);
+}
 async function boot(){
+  document.documentElement.lang=lang;
   const st=await api("GET","/api/status");
   state.serverUrl=st.serverUrl;
   if(st.setupNeeded)return renderAuth(true);
   if(!st.authed)return renderAuth(false);
-  try{await loadAll()}catch(e){
-    shell(`<h1>連線失敗</h1><div class="panel"><div class="err">${esc(e.message)}</div>
-    <p class="muted">UI 後端無法連到 Headscale API，請確認 headscale 容器正常運作。</p></div>`);
-    return;
-  }
+  try{await loadAll()}catch(e){renderConn(e.message);return}
   render(location.hash.replace("#","")||"dashboard");
 }
-window.addEventListener("hashchange",()=>{if(state.nodes.length||state.users.length)render(location.hash.replace("#","")||"dashboard")});
+window.addEventListener("hashchange",()=>{if(state.view==="app")render(location.hash.replace("#","")||"dashboard")});
 boot();
 </script>
 </body>

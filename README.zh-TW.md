@@ -6,7 +6,7 @@
 
 **繁體中文** | [English](README.md)
 
-取代 Headplane 的自製 [Headscale](https://headscale.net/) 管理介面：繁體中文、深色主題、單一管理員密碼登入。後端只有 Python 標準函式庫、前端單一 HTML 檔，沒有外部相依、沒有 CDN，部署就是一個小容器。
+取代 Headplane 的自製 [Headscale](https://headscale.net/) 管理介面：繁中／英文雙語介面（跟隨瀏覽器語言，可切換）、深色主題、單一管理員密碼登入。後端只有 Python 標準函式庫、前端單一 HTML 檔，沒有外部相依、沒有 CDN，部署就是一個小容器。
 
 ![儀表板](docs/screenshots/dashboard.png)
 
@@ -21,6 +21,7 @@
 - **Pre-auth Key**：產生（可重複使用、Ephemeral、到期時間從 1 小時到自訂天數）、查看狀態、複製、撤銷、刪除。
 - **ACL 政策**：檢視與編輯 HuJSON 政策，儲存前先驗證格式（database 模式可編輯；file 模式為唯讀說明）。
 - **設定**：變更管理員密碼、查看登入伺服器、複製加入指令。
+- **雙語介面**：繁體中文與 English，預設跟隨瀏覽器語言，登入頁與側欄可切換並記住選擇。
 - **登入保護**：首次使用以一次性 `SETUP_TOKEN` 設定管理員密碼；密碼以 PBKDF2 雜湊保存，登入／設定嘗試有次數限制。
 
 ## 畫面預覽

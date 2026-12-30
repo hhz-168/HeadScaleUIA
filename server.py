@@ -101,7 +101,7 @@ def hs(method, path, body=None):
         except Exception:
             return e.code, {"message": raw[:500]}
     except Exception as e:
-        return 502, {"message": f"無法連線 Headscale API：{e}"}
+        return 502, {"message": f"無法連線 Headscale API：{e}", "code": "headscale_unreachable", "detail": str(e)}
 
 
 def clean_node(n):
@@ -173,7 +173,7 @@ class Handler(BaseHTTPRequestHandler):
                 "serverUrl": SERVER_URL,
             })
         if not self.authed():
-            return self.send_json(401, {"message": "尚未登入"})
+            return self.send_json(401, {"message": "尚未登入", "code": "not_logged_in"})
         if p == "/api/nodes":
             code, data = hs("GET", "/api/v1/node")
             if code == 200:
@@ -209,34 +209,34 @@ class Handler(BaseHTTPRequestHandler):
         # ---- auth endpoints ----
         if p == "/api/setup" and method == "POST":
             if load_auth() is not None:
-                return self.send_json(400, {"message": "已經設定過密碼了，請直接登入"})
+                return self.send_json(400, {"message": "已經設定過密碼了，請直接登入", "code": "already_setup"})
             if rate_limited(ip):
-                return self.send_json(429, {"message": "嘗試次數過多，請稍後再試"})
+                return self.send_json(429, {"message": "嘗試次數過多，請稍後再試", "code": "rate_limited"})
             token = str(body.get("token", ""))
             pw = str(body.get("password", ""))
             if not SETUP_TOKEN or not hmac.compare_digest(token, SETUP_TOKEN):
                 note_attempt(ip)
-                return self.send_json(403, {"message": "設定碼不正確"})
+                return self.send_json(403, {"message": "設定碼不正確", "code": "bad_setup_token"})
             if len(pw) < 8:
-                return self.send_json(400, {"message": "密碼至少需要 8 個字元"})
+                return self.send_json(400, {"message": "密碼至少需要 8 個字元", "code": "password_too_short"})
             salt, digest = hash_pw(pw)
             auth = {"salt": salt, "hash": digest, "secret": secrets.token_hex(32), "version": 1}
             with _lock:
                 if load_auth() is not None:
-                    return self.send_json(400, {"message": "已經設定過密碼了，請直接登入"})
+                    return self.send_json(400, {"message": "已經設定過密碼了，請直接登入", "code": "already_setup"})
                 save_auth(auth)
             return self.send_json(200, {"ok": True}, self.cookie_header(make_session(auth)))
 
         if p == "/api/login" and method == "POST":
             auth = load_auth()
             if auth is None:
-                return self.send_json(400, {"message": "尚未設定密碼，請先完成首次設定"})
+                return self.send_json(400, {"message": "尚未設定密碼，請先完成首次設定", "code": "setup_needed"})
             if rate_limited(ip):
-                return self.send_json(429, {"message": "嘗試次數過多，請 5 分鐘後再試"})
+                return self.send_json(429, {"message": "嘗試次數過多，請 5 分鐘後再試", "code": "rate_limited_login"})
             _, digest = hash_pw(str(body.get("password", "")), auth["salt"])
             if not hmac.compare_digest(digest, auth["hash"]):
                 note_attempt(ip)
-                return self.send_json(403, {"message": "密碼不正確"})
+                return self.send_json(403, {"message": "密碼不正確", "code": "bad_password"})
             _attempts.pop(ip, None)
             return self.send_json(200, {"ok": True}, self.cookie_header(make_session(auth)))
 
@@ -245,16 +245,16 @@ class Handler(BaseHTTPRequestHandler):
                 {"Set-Cookie": "hsui_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0"})
 
         if not self.authed():
-            return self.send_json(401, {"message": "尚未登入"})
+            return self.send_json(401, {"message": "尚未登入", "code": "not_logged_in"})
 
         if p == "/api/change-password" and method == "POST":
             auth = load_auth()
             _, digest = hash_pw(str(body.get("current", "")), auth["salt"])
             if not hmac.compare_digest(digest, auth["hash"]):
-                return self.send_json(403, {"message": "目前密碼不正確"})
+                return self.send_json(403, {"message": "目前密碼不正確", "code": "bad_current_password"})
             new = str(body.get("password", ""))
             if len(new) < 8:
-                return self.send_json(400, {"message": "新密碼至少需要 8 個字元"})
+                return self.send_json(400, {"message": "新密碼至少需要 8 個字元", "code": "new_password_too_short"})
             salt, digest = hash_pw(new)
             auth.update({"salt": salt, "hash": digest, "version": auth.get("version", 1) + 1})
             with _lock:
@@ -268,7 +268,7 @@ class Handler(BaseHTTPRequestHandler):
             if action == "rename":
                 name = urllib.parse.quote(str(body.get("name", "")).strip(), safe="")
                 if not name:
-                    return self.send_json(400, {"message": "名稱不能為空"})
+                    return self.send_json(400, {"message": "名稱不能為空", "code": "name_empty"})
                 code, data = hs("POST", f"/api/v1/node/{nid}/rename/{name}")
             elif action == "expire":
                 code, data = hs("POST", f"/api/v1/node/{nid}/expire")
@@ -293,7 +293,7 @@ class Handler(BaseHTTPRequestHandler):
             user_name = str(body.get("userName", "")).strip()
             user_id = str(body.get("userId", "")).strip()
             if not key or not (user_name or user_id):
-                return self.send_json(400, {"message": "請提供 machine key 與使用者"})
+                return self.send_json(400, {"message": "請提供 machine key 與使用者", "code": "register_missing"})
             # extract auth id if user pasted a full registration URL
             mm = re.search(r"(hskey-authreq-[A-Za-z0-9_\-]+)", key)
             auth_id = mm.group(1) if mm else key
@@ -312,14 +312,14 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/users" and method == "POST":
             name = str(body.get("name", "")).strip()
             if not name:
-                return self.send_json(400, {"message": "使用者名稱不能為空"})
+                return self.send_json(400, {"message": "使用者名稱不能為空", "code": "user_name_empty"})
             code, data = hs("POST", "/api/v1/user", {"name": name})
             return self.send_json(code, data)
         m = re.fullmatch(r"/api/users/(\d+)/rename", p)
         if m and method == "POST":
             name = str(body.get("name", "")).strip()
             if not re.fullmatch(r"[A-Za-z0-9._@-]+", name):
-                return self.send_json(400, {"message": "使用者名稱只能包含英文字母、數字與 - _ . @"})
+                return self.send_json(400, {"message": "使用者名稱只能包含英文字母、數字與 - _ . @", "code": "user_name_invalid"})
             code, data = hs("POST", f"/api/v1/user/{m.group(1)}/rename/{urllib.parse.quote(name, safe='')}")
             return self.send_json(code, data)
         m = re.fullmatch(r"/api/users/(\d+)", p)
@@ -340,9 +340,9 @@ class Handler(BaseHTTPRequestHandler):
                 try:
                     hours = float(hours)
                 except (TypeError, ValueError):
-                    return self.send_json(400, {"message": "有效時間格式不正確"})
+                    return self.send_json(400, {"message": "有效時間格式不正確", "code": "expiration_invalid"})
                 if hours <= 0 or hours > 6000 * 24:
-                    return self.send_json(400, {"message": "有效時間最多 6000 天"})
+                    return self.send_json(400, {"message": "有效時間最多 6000 天", "code": "expiration_too_long"})
                 exp = time.time() + hours * 3600
                 payload["expiration"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(exp))
             code, data = hs("POST", "/api/v1/preauthkey", payload)

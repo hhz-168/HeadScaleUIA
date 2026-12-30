@@ -6,7 +6,7 @@
 
 [繁體中文](README.zh-TW.md) | **English**
 
-A self-made [Headscale](https://headscale.net/) management UI that replaces Headplane: Traditional Chinese interface, dark theme, single-admin password login. The backend is Python standard library only and the frontend is a single HTML file — no external dependencies, no CDN, just one small container to deploy.
+A self-made [Headscale](https://headscale.net/) management UI that replaces Headplane: Traditional Chinese / English bilingual interface (follows your browser language, switchable in the UI), dark theme, single-admin password login. The backend is Python standard library only and the frontend is a single HTML file — no external dependencies, no CDN, just one small container to deploy.
 
 ![Dashboard](docs/screenshots/dashboard.png)
 
@@ -21,6 +21,7 @@ A self-made [Headscale](https://headscale.net/) management UI that replaces Head
 - **Pre-auth keys**: create (reusable, ephemeral, expiry from 1 hour to custom days), inspect status, copy, revoke, delete.
 - **ACL policy**: view and edit the HuJSON policy with format validation before saving (editable in database mode; read-only explanation in file mode).
 - **Settings**: change the admin password, view the login server, copy the join command.
+- **Bilingual UI**: Traditional Chinese and English; defaults to your browser language, switch anytime on the login screen or in the sidebar, and the choice is remembered.
 - **Login protection**: first run sets the admin password with a one-time `SETUP_TOKEN`; the password is stored as a PBKDF2 hash and login/setup attempts are rate-limited.
 
 ## Screenshots

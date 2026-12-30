@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HeadScaleUIA — 自製 Headscale 管理介面</title>
-<meta name="description" content="HeadScaleUIA: a self-made Headscale management UI. Traditional Chinese, dark theme, single-admin login, Python stdlib backend, single-file frontend, one small Docker container.">
+<meta name="description" content="HeadScaleUIA: a self-made Headscale management UI. Traditional Chinese / English bilingual UI, dark theme, single-admin login, Python stdlib backend, single-file frontend, one small Docker container.">
 <style>
   :root{--bg:#0d1420;--bg2:#111c2e;--card:#16233a;--ink:#e8eef7;--muted:#9db0c7;--teal:#2dd4bf;--blue:#38bdf8;--line:#243650}
   *{box-sizing:border-box}
@@ -51,8 +51,8 @@
   </div>
   <p class="logo">HeadScaleUI<span class="a">A</span></p>
   <p class="tagline">
-    <span data-lang="zh">取代 Headplane 的自製 Headscale 管理介面：繁體中文、深色主題、單一管理員密碼登入。後端只有 Python 標準函式庫、前端單一 HTML 檔，一個小容器就部署完成。</span>
-    <span data-lang="en">A self-made Headscale management UI that replaces Headplane: Traditional Chinese interface, dark theme, single-admin password login. Python stdlib backend, single-file frontend, one small container to deploy.</span>
+    <span data-lang="zh">取代 Headplane 的自製 Headscale 管理介面：繁中／英文雙語介面、深色主題、單一管理員密碼登入。後端只有 Python 標準函式庫、前端單一 HTML 檔，一個小容器就部署完成。</span>
+    <span data-lang="en">A self-made Headscale management UI that replaces Headplane: Traditional Chinese / English bilingual interface, dark theme, single-admin password login. Python stdlib backend, single-file frontend, one small container to deploy.</span>
   </p>
   <div class="cta">
     <a class="primary" href="https://github.com/hhz-168/HeadScaleUIA">GitHub</a>
@@ -91,6 +91,10 @@
     <div class="card"><div class="ic">⚿</div>
       <h3>Pre-auth Key</h3>
       <p><span data-lang="zh">可重複使用、Ephemeral、到期時間自訂；查看狀態、複製、撤銷、刪除。</span><span data-lang="en">Reusable, ephemeral, custom expiry; inspect status, copy, revoke, delete.</span></p>
+    </div>
+    <div class="card"><div class="ic">🌐</div>
+      <h3><span data-lang="zh">雙語介面</span><span data-lang="en">Bilingual UI</span></h3>
+      <p><span data-lang="zh">繁體中文與 English，預設跟隨瀏覽器語言，登入頁與側欄可切換並記住選擇。</span><span data-lang="en">Traditional Chinese and English; follows your browser language by default, switchable on the login screen or in the sidebar, and remembered.</span></p>
     </div>
     <div class="card"><div class="ic">⛨</div>
       <h3><span data-lang="zh">ACL 政策</span><span data-lang="en">ACL policy</span></h3>
