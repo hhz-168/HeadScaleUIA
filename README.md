@@ -4,47 +4,47 @@
 [![Website](https://img.shields.io/badge/Website-hhz--168.github.io%2FHeadScaleUIA-teal.svg)](https://hhz-168.github.io/HeadScaleUIA/)
 [![GitHub](https://img.shields.io/badge/GitHub-hhz--168%2FHeadScaleUIA-black.svg)](https://github.com/hhz-168/HeadScaleUIA)
 
-**繁體中文** | [English](README.en.md)
+[繁體中文](README.zh-TW.md) | **English**
 
-取代 Headplane 的自製 [Headscale](https://headscale.net/) 管理介面：繁體中文、深色主題、單一管理員密碼登入。後端只有 Python 標準函式庫、前端單一 HTML 檔，沒有外部相依、沒有 CDN，部署就是一個小容器。
+A self-made [Headscale](https://headscale.net/) management UI that replaces Headplane: Traditional Chinese interface, dark theme, single-admin password login. The backend is Python standard library only and the frontend is a single HTML file — no external dependencies, no CDN, just one small container to deploy.
 
-![儀表板](docs/screenshots/dashboard.png)
+![Dashboard](docs/screenshots/dashboard.png)
 
-> 畫面為 mock 假資料示意圖，非真實 tailnet 資料。
+> Screenshots use mock data, not a real tailnet.
 
-## 功能
+## Features
 
-- **儀表板**：裝置總數、線上／離線、使用者數、待核准路由一覽，最近活動的裝置清單。
-- **裝置管理**：依使用者篩選；改名、標籤、設為過期、刪除；核准／撤銷路由（含 `0.0.0.0/0`、`::/0` exit node）。
-- **新增裝置**：兩種方式擇一——產生 Pre-auth Key，在新裝置執行一行指令自動加入；或貼上 Machine Key 註冊碼／連結核准加入。
-- **使用者管理**：新增、改名、刪除使用者，顯示每位使用者的裝置數。
-- **Pre-auth Key**：產生（可重複使用、Ephemeral、到期時間從 1 小時到自訂天數）、查看狀態、複製、撤銷、刪除。
-- **ACL 政策**：檢視與編輯 HuJSON 政策，儲存前先驗證格式（database 模式可編輯；file 模式為唯讀說明）。
-- **設定**：變更管理員密碼、查看登入伺服器、複製加入指令。
-- **登入保護**：首次使用以一次性 `SETUP_TOKEN` 設定管理員密碼；密碼以 PBKDF2 雜湊保存，登入／設定嘗試有次數限制。
+- **Dashboard**: total / online / offline devices, user count, pending routes at a glance, plus recently active devices.
+- **Devices**: filter by user; rename, tag, expire, delete; approve or revoke routes (including `0.0.0.0/0` / `::/0` exit nodes).
+- **Add device**: two ways — generate a pre-auth key and run a one-line command on the new device, or paste a machine-key registration code/link to approve it.
+- **Users**: create, rename and delete users, with per-user device counts.
+- **Pre-auth keys**: create (reusable, ephemeral, expiry from 1 hour to custom days), inspect status, copy, revoke, delete.
+- **ACL policy**: view and edit the HuJSON policy with format validation before saving (editable in database mode; read-only explanation in file mode).
+- **Settings**: change the admin password, view the login server, copy the join command.
+- **Login protection**: first run sets the admin password with a one-time `SETUP_TOKEN`; the password is stored as a PBKDF2 hash and login/setup attempts are rate-limited.
 
-## 畫面預覽
+## Screenshots
 
-### 裝置管理
+### Devices
 
-![裝置管理](docs/screenshots/devices.png)
+![Devices](docs/screenshots/devices.png)
 
-### 新增裝置（Pre-auth Key）
+### Add device (pre-auth key)
 
-![新增裝置](docs/screenshots/add-device.png)
+![Add device](docs/screenshots/add-device.png)
 
-## 架構
+## Architecture
 
-- `server.py`：Python stdlib 後端，無外部相依。代理 Headscale REST API（`/api/v1/...`），Headscale API key 只存在伺服器端，瀏覽器拿不到。
-- `static/index.html`：單檔前端，無 CDN。
-- `Dockerfile`：`python:3.12-alpine`，容器內 port 3000，健康檢查 `/healthz`。
-- `deploy.sh`：Synology NAS 範例部署腳本（路徑、網路、port 都可自行調整）。
+- `server.py`: Python stdlib backend, no external dependencies. Proxies the Headscale REST API (`/api/v1/...`); the Headscale API key stays server-side and never reaches the browser.
+- `static/index.html`: single-file frontend, no CDN.
+- `Dockerfile`: `python:3.12-alpine`, port 3000 inside the container, `/healthz` health check.
+- `deploy.sh`: example Synology NAS deployment script (path, network and port are adjustable).
 
-## 快速開始
+## Quick start
 
-前提：已經有一台運作中的 Headscale，並能取得它的 API key（在 Headscale 主機上執行 `headscale apikeys create` 建立），UI 容器要連得到 Headscale 的 API（範例用同一個 Docker 網路 `headscale-net` 連 `headscale:8080`）。
+Prerequisite: a running Headscale whose API key you can obtain (create one on the Headscale host with `headscale apikeys create`), and the UI container must be able to reach the Headscale API (the examples join the same Docker network `headscale-net` and talk to `headscale:8080`).
 
-### 方式一：Docker
+### Option 1: Docker
 
 ```sh
 docker build -t headscale-ui .
@@ -52,52 +52,52 @@ docker build -t headscale-ui .
 docker run -d --name headscale-ui --restart unless-stopped \
   --network headscale-net -p 3031:3000 \
   -e HEADSCALE_URL=http://headscale:8080 \
-  -e HEADSCALE_API_KEY=<你的 Headscale API key> \
-  -e SETUP_TOKEN=<自己想一組一次性設定碼> \
+  -e HEADSCALE_API_KEY=<your Headscale API key> \
+  -e SETUP_TOKEN=<pick a one-time setup code> \
   -e SERVER_URL=https://headscale.example.com \
   -v "$PWD/data:/data" \
   headscale-ui
 ```
 
-`SERVER_URL` 是裝置加入時用的公開登入伺服器網址（把 `headscale.example.com` 換成你的網域），會出現在新增裝置的一行指令裡。啟動後開 `http://<主機>:3031`，首次使用輸入 `SETUP_TOKEN` 並設定管理員密碼即可。
+`SERVER_URL` is the public login-server URL devices use to join (replace `headscale.example.com` with your domain); it appears in the one-line add-device command. Then open `http://<host>:3031` and, on first run, enter the `SETUP_TOKEN` and set the admin password.
 
-### 方式二：NAS 範例腳本 deploy.sh
+### Option 2: NAS example script (deploy.sh)
 
-把本目錄同步到 NAS（範例路徑 `/volume1/docker/headscale-ui/`，可自行調整）後執行：
+Sync this directory to the NAS (example path `/volume1/docker/headscale-ui/`, adjustable) and run:
 
 ```sh
 SERVER_URL=https://headscale.example.com ./deploy.sh
 ```
 
-`deploy.sh` 只在 `ui.env` 不存在時，自動在 NAS 上建立新的 Headscale API key 與 setup token 寫入 `ui.env`（chmod 600，不印出）；`SERVER_URL` 也會寫入首次建立的 `ui.env`，之後要改網域直接編輯 `ui.env` 再重建容器。容器加入 `headscale-net` 網路連 `headscale:8080`，對外 port 3031。
+Only when `ui.env` does not exist yet, `deploy.sh` creates a fresh Headscale API key and setup token on the NAS and writes them to `ui.env` (chmod 600, never printed); `SERVER_URL` is written into that first `ui.env` too — to change the domain later, edit `ui.env` and recreate the container. The container joins the `headscale-net` network to reach `headscale:8080` and publishes port 3031.
 
-### 忘記管理員密碼
+### Forgot the admin password
 
-刪除 `data/auth.json`，並把 `ui.env` 的 `SETUP_TOKEN` 換成新值，然後執行 `./deploy.sh` 重建容器（單純 `docker restart` 不會重新讀取 env 檔）即可重新設定。
+Delete `data/auth.json`, put a new `SETUP_TOKEN` value in `ui.env`, then run `./deploy.sh` to recreate the container (a plain `docker restart` does not re-read the env file) and set the password again.
 
-## 環境變數
+## Environment variables
 
-| 變數 | 預設值 | 說明 |
+| Variable | Default | Description |
 | --- | --- | --- |
-| `HEADSCALE_URL` | `http://headscale:8080` | Headscale API 位址（容器網路內） |
-| `HEADSCALE_API_KEY` | （空） | Headscale API key，只存在伺服器端 |
-| `SETUP_TOKEN` | （空） | 首次設定管理員密碼的一次性設定碼 |
-| `SERVER_URL` | `https://headscale.example.com` | 公開登入伺服器網址，用於產生裝置加入指令 |
-| `DATA_DIR` | `/data` | 管理員密碼雜湊（`auth.json`）存放目錄 |
-| `PORT` | `3000` | UI 後端監聽 port（容器內） |
+| `HEADSCALE_URL` | `http://headscale:8080` | Headscale API address (inside the container network) |
+| `HEADSCALE_API_KEY` | (empty) | Headscale API key, server-side only |
+| `SETUP_TOKEN` | (empty) | One-time code for first-run admin password setup |
+| `SERVER_URL` | `https://headscale.example.com` | Public login-server URL used in device join commands |
+| `DATA_DIR` | `/data` | Directory holding the admin password hash (`auth.json`) |
+| `PORT` | `3000` | UI backend listen port (inside the container) |
 
-## 安全說明
+## Security
 
-- Headscale API key 只在後端使用，瀏覽器端只拿到登入 session，拿不到 API key。
-- 單一管理員密碼以 PBKDF2-HMAC-SHA256（240,000 次迭代）雜湊存在 `data/auth.json`；session cookie 為 HMAC 簽章、`HttpOnly`、`SameSite=Lax`，效期 7 天。
-- 登入與首次設定有嘗試次數限制；首次設定必須持有部署時產生的 `SETUP_TOKEN`。
-- `ui.env` 含 API key 與 setup token，權限 chmod 600 且已被 `.gitignore` 排除，不要外流、不要 commit。
+- The Headscale API key is used only by the backend; the browser only holds a login session and never sees the API key.
+- The single admin password is hashed with PBKDF2-HMAC-SHA256 (240,000 iterations) in `data/auth.json`; the session cookie is HMAC-signed, `HttpOnly`, `SameSite=Lax`, valid for 7 days.
+- Login and first-run setup attempts are rate-limited; first-run setup requires the `SETUP_TOKEN` generated at deploy time.
+- `ui.env` contains the API key and setup token: chmod 600 and excluded by `.gitignore` — never share or commit it.
 
-## 已知限制
+## Known limitations
 
-- 目前走 HTTP（LAN／tailnet 內使用）；要對外提供 HTTPS，需再加 Caddy 等反向代理。
-- Headscale policy 為 file 模式且未指定 ACL 檔案時，ACL 頁面為唯讀說明，無法直接儲存政策；改成 database 模式後即可編輯。
+- Serves plain HTTP (for LAN / tailnet use); put a reverse proxy such as Caddy in front for public HTTPS.
+- When Headscale policy is in file mode without an ACL file configured, the ACL page is a read-only explanation and cannot save policy; switch to database mode to edit.
 
-## 授權
+## License
 
 [MIT](LICENSE) © 2026 HAO FU TECHNOLOGY CO., LTD.
