@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HeadScaleUIA — 自製 Headscale 管理介面</title>
+<meta name="description" content="HeadScaleUIA: a self-made Headscale management UI. Traditional Chinese, dark theme, single-admin login, Python stdlib backend, single-file frontend, one small Docker container.">
+<style>
+  :root{--bg:#0d1420;--bg2:#111c2e;--card:#16233a;--ink:#e8eef7;--muted:#9db0c7;--teal:#2dd4bf;--blue:#38bdf8;--line:#243650}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink);line-height:1.65}
+  header{position:relative;background:linear-gradient(135deg,#0b2a3a,#123a5c 55%,#0d4f4a);padding:64px 20px 48px;text-align:center}
+  .logo{font-size:52px;font-weight:800;letter-spacing:.5px;margin:0}
+  .logo .a{background:linear-gradient(90deg,var(--teal),var(--blue));-webkit-background-clip:text;background-clip:text;color:transparent;font-style:italic}
+  .tagline{font-size:19px;color:#cfe3f5;max-width:760px;margin:14px auto 0}
+  .cta{margin-top:28px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+  .cta a{padding:11px 24px;border-radius:999px;text-decoration:none;font-weight:700}
+  .cta .primary{background:var(--teal);color:#06302a}
+  .cta .ghost{border:1.5px solid rgba(255,255,255,.65);color:#fff}
+  .lang{position:absolute;top:16px;right:18px;display:flex;gap:6px}
+  .lang button{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:6px 14px;cursor:pointer;font-weight:700;font-size:14px}
+  .lang button[aria-pressed="true"]{background:#fff;color:#123a5c}
+  main{max-width:1060px;margin:0 auto;padding:38px 20px 24px}
+  .hero-shot{width:100%;border-radius:14px;border:1px solid var(--line);box-shadow:0 18px 44px rgba(0,0,0,.45)}
+  .caption{text-align:center;color:var(--muted);font-size:14px;margin:10px 0 36px}
+  h2{text-align:center;font-size:29px;margin:44px 0 8px}
+  .sub{text-align:center;color:var(--muted);max-width:760px;margin:0 auto 26px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 22px}
+  .card .ic{font-size:26px;color:var(--teal)}
+  .card h3{margin:8px 0 6px;font-size:18px}
+  .card p{margin:0;color:var(--muted);font-size:15px}
+  .shot{width:100%;border-radius:12px;border:1px solid var(--line);margin-top:14px}
+  .shot-title{font-weight:700;margin:26px 0 0}
+  pre{background:#0a101c;color:#d7e6f5;border:1px solid var(--line);border-radius:12px;padding:18px 20px;overflow:auto;font-size:14.5px;line-height:1.6;text-align:left}
+  .note{background:#2a2113;border:1px solid #5c4a22;border-radius:12px;padding:14px 18px;font-size:15px;color:#f0dfba}
+  footer{text-align:center;color:var(--muted);padding:38px 20px 50px;font-size:14.5px}
+  footer a{color:var(--teal);font-weight:700;text-decoration:none}
+  [data-lang]{display:none}
+  body.zh [data-lang="zh"],body.en [data-lang="en"]{display:revert}
+  span[data-lang]{display:none}
+  body.zh span[data-lang="zh"],body.en span[data-lang="en"]{display:inline}
+  @media (max-width:560px){.logo{font-size:38px}.tagline{font-size:17px}header{padding:76px 16px 40px}}
+</style>
+</head>
+<body class="zh">
+<header>
+  <div class="lang" role="group" aria-label="Language">
+    <button id="btn-zh" aria-pressed="true" onclick="setLang('zh')">繁中</button>
+    <button id="btn-en" aria-pressed="false" onclick="setLang('en')">English</button>
+  </div>
+  <p class="logo">HeadScaleUI<span class="a">A</span></p>
+  <p class="tagline">
+    <span data-lang="zh">取代 Headplane 的自製 Headscale 管理介面：繁體中文、深色主題、單一管理員密碼登入。後端只有 Python 標準函式庫、前端單一 HTML 檔，一個小容器就部署完成。</span>
+    <span data-lang="en">A self-made Headscale management UI that replaces Headplane: Traditional Chinese interface, dark theme, single-admin password login. Python stdlib backend, single-file frontend, one small container to deploy.</span>
+  </p>
+  <div class="cta">
+    <a class="primary" href="https://github.com/hhz-168/HeadScaleUIA">GitHub</a>
+    <a class="ghost" href="#deploy"><span data-lang="zh">快速部署</span><span data-lang="en">Quick deploy</span></a>
+  </div>
+</header>
+<main>
+  <img class="hero-shot" src="screenshots/dashboard.png" alt="HeadScaleUIA dashboard">
+  <p class="caption">
+    <span data-lang="zh">儀表板：裝置、使用者、待核准路由一覽（mock 假資料示意圖）</span>
+    <span data-lang="en">Dashboard: devices, users and pending routes at a glance (mock data)</span>
+  </p>
+
+  <h2><span data-lang="zh">功能</span><span data-lang="en">Features</span></h2>
+  <p class="sub">
+    <span data-lang="zh">日常管理 Headscale 需要的都在這裡，不用再下指令。</span>
+    <span data-lang="en">Everything day-to-day Headscale administration needs, without dropping to the CLI.</span>
+  </p>
+  <div class="grid">
+    <div class="card"><div class="ic">▦</div>
+      <h3><span data-lang="zh">儀表板</span><span data-lang="en">Dashboard</span></h3>
+      <p><span data-lang="zh">裝置總數、線上／離線、使用者數、待核准路由，最近活動的裝置清單。</span><span data-lang="en">Total / online / offline devices, user count, pending routes, and recently active devices.</span></p>
+    </div>
+    <div class="card"><div class="ic">▤</div>
+      <h3><span data-lang="zh">裝置管理</span><span data-lang="en">Devices</span></h3>
+      <p><span data-lang="zh">依使用者篩選；改名、標籤、設為過期、刪除；核准／撤銷路由，含 exit node。</span><span data-lang="en">Filter by user; rename, tag, expire, delete; approve or revoke routes, including exit nodes.</span></p>
+    </div>
+    <div class="card"><div class="ic">＋</div>
+      <h3><span data-lang="zh">新增裝置</span><span data-lang="en">Add device</span></h3>
+      <p><span data-lang="zh">產生 Pre-auth Key，一行指令自動加入；或貼 Machine Key 註冊碼核准加入。</span><span data-lang="en">Generate a pre-auth key for a one-line join command, or paste a machine-key registration code to approve.</span></p>
+    </div>
+    <div class="card"><div class="ic">◉</div>
+      <h3><span data-lang="zh">使用者管理</span><span data-lang="en">Users</span></h3>
+      <p><span data-lang="zh">新增、改名、刪除使用者，顯示每位使用者的裝置數。</span><span data-lang="en">Create, rename and delete users, with per-user device counts.</span></p>
+    </div>
+    <div class="card"><div class="ic">⚿</div>
+      <h3>Pre-auth Key</h3>
+      <p><span data-lang="zh">可重複使用、Ephemeral、到期時間自訂；查看狀態、複製、撤銷、刪除。</span><span data-lang="en">Reusable, ephemeral, custom expiry; inspect status, copy, revoke, delete.</span></p>
+    </div>
+    <div class="card"><div class="ic">⛨</div>
+      <h3><span data-lang="zh">ACL 政策</span><span data-lang="en">ACL policy</span></h3>
+      <p><span data-lang="zh">檢視與編輯 HuJSON 政策，儲存前先驗證格式（database 模式可編輯）。</span><span data-lang="en">View and edit the HuJSON policy with format validation before saving (editable in database mode).</span></p>
+    </div>
+  </div>
+
+  <h2><span data-lang="zh">畫面預覽</span><span data-lang="en">Screenshots</span></h2>
+  <p class="sub">
+    <span data-lang="zh">以下為 mock 假資料示意圖，非真實 tailnet 資料。</span>
+    <span data-lang="en">Mock data screenshots, not a real tailnet.</span>
+  </p>
+  <p class="shot-title"><span data-lang="zh">裝置管理</span><span data-lang="en">Devices</span></p>
+  <img class="shot" src="screenshots/devices.png" alt="HeadScaleUIA devices">
+  <p class="shot-title"><span data-lang="zh">新增裝置（Pre-auth Key）</span><span data-lang="en">Add device (pre-auth key)</span></p>
+  <img class="shot" src="screenshots/add-device.png" alt="HeadScaleUIA add device">
+
+  <h2 id="deploy"><span data-lang="zh">快速部署</span><span data-lang="en">Quick deploy</span></h2>
+  <p class="sub">
+    <span data-lang="zh">前提：已有一台運作中的 Headscale，UI 容器連得到它的 API。範例用同一個 Docker 網路連 <code>headscale:8080</code>，對外 port 3031。</span>
+    <span data-lang="en">Prerequisite: a running Headscale whose API the UI container can reach. The example joins the same Docker network to reach <code>headscale:8080</code> and publishes port 3031.</span>
+  </p>
+  <pre>docker build -t headscale-ui .
+
+docker run -d --name headscale-ui --restart unless-stopped \
+  --network headscale-net -p 3031:3000 \
+  -e HEADSCALE_URL=http://headscale:8080 \
+  -e HEADSCALE_API_KEY=&lt;your Headscale API key&gt; \
+  -e SETUP_TOKEN=&lt;pick a one-time setup code&gt; \
+  -e SERVER_URL=https://headscale.example.com \
+  -v "$PWD/data:/data" \
+  headscale-ui</pre>
+  <p class="sub">
+    <span data-lang="zh">把 <code>headscale.example.com</code> 換成你的登入伺服器網域；啟動後開 <code>http://&lt;主機&gt;:3031</code>，首次使用輸入 <code>SETUP_TOKEN</code> 設定管理員密碼。NAS 部署可用 repo 內的 <code>deploy.sh</code>，會自動建立 API key 與 setup token 寫入 <code>ui.env</code>（chmod 600，不印出）。</span>
+    <span data-lang="en">Replace <code>headscale.example.com</code> with your login-server domain, open <code>http://&lt;host&gt;:3031</code>, and set the admin password with the <code>SETUP_TOKEN</code> on first run. For NAS deployment, the repo's <code>deploy.sh</code> creates the API key and setup token into <code>ui.env</code> automatically (chmod 600, never printed).</span>
+  </p>
+
+  <h2><span data-lang="zh">安全設計</span><span data-lang="en">Security</span></h2>
+  <div class="grid">
+    <div class="card"><div class="ic">🔒</div>
+      <h3><span data-lang="zh">API key 不出後端</span><span data-lang="en">API key stays server-side</span></h3>
+      <p><span data-lang="zh">後端代理 Headscale REST API，瀏覽器只持有登入 session，拿不到 Headscale API key。</span><span data-lang="en">The backend proxies the Headscale REST API; the browser only holds a login session and never sees the API key.</span></p>
+    </div>
+    <div class="card"><div class="ic">🛡</div>
+      <h3><span data-lang="zh">單一管理員登入</span><span data-lang="en">Single-admin login</span></h3>
+      <p><span data-lang="zh">密碼以 PBKDF2-HMAC-SHA256（240,000 次）雜湊保存；session cookie HMAC 簽章、HttpOnly、SameSite=Lax，效期 7 天；登入嘗試有次數限制。</span><span data-lang="en">Password hashed with PBKDF2-HMAC-SHA256 (240,000 iterations); HMAC-signed HttpOnly SameSite=Lax session cookie, 7-day expiry; login attempts rate-limited.</span></p>
+    </div>
+    <div class="card"><div class="ic">⚠</div>
+      <h3><span data-lang="zh">已知限制</span><span data-lang="en">Known limitations</span></h3>
+      <p><span data-lang="zh">目前走 HTTP，適合 LAN／tailnet 內使用；對外 HTTPS 需再加 Caddy 等反向代理。ACL 在 file 模式為唯讀，database 模式可編輯。</span><span data-lang="en">Plain HTTP for LAN / tailnet use; add a reverse proxy such as Caddy for public HTTPS. ACL is read-only in file mode, editable in database mode.</span></p>
+    </div>
+  </div>
+</main>
+<footer>
+  <p>HeadScaleUIA · <a href="https://github.com/hhz-168/HeadScaleUIA">GitHub</a> · MIT © 2026 HAO FU TECHNOLOGY CO., LTD.</p>
+</footer>
+<script>
+  function setLang(l){
+    document.body.className = l;
+    document.documentElement.lang = (l === 'zh') ? 'zh-Hant' : 'en';
+    document.getElementById('btn-zh').setAttribute('aria-pressed', l === 'zh');
+    document.getElementById('btn-en').setAttribute('aria-pressed', l === 'en');
+    try { localStorage.setItem('headscaleuia-site-lang', l); } catch (e) {}
+  }
+  (function(){
+    var saved = null;
+    try { saved = localStorage.getItem('headscaleuia-site-lang'); } catch (e) {}
+    setLang(saved === 'en' ? 'en' : 'zh');
+  })();
+</script>
+</body>
+</html>
