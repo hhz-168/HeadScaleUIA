@@ -8,7 +8,7 @@
 
 A self-made [Headscale](https://headscale.net/) management UI that replaces Headplane: Traditional Chinese / English bilingual interface (follows your browser language, switchable in the UI), dark theme, single-admin password login. The backend is Python standard library only and the frontend is a single HTML file — no external dependencies, no CDN, just one small container to deploy.
 
-![Dashboard](docs/screenshots/dashboard.png)
+![Dashboard](docs/screenshots/dashboard.en.png)
 
 > Screenshots use mock data, not a real tailnet.
 
@@ -28,11 +28,11 @@ A self-made [Headscale](https://headscale.net/) management UI that replaces Head
 
 ### Devices
 
-![Devices](docs/screenshots/devices.png)
+![Devices](docs/screenshots/devices.en.png)
 
 ### Add device (pre-auth key)
 
-![Add device](docs/screenshots/add-device.png)
+![Add device](docs/screenshots/add-device.en.png)
 
 ## Architecture
 

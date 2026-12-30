@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HeadScaleUIA — 自製 Headscale 管理介面</title>
+<link rel="preload" as="image" href="screenshots/dashboard.en.png">
+<link rel="preload" as="image" href="screenshots/devices.en.png">
+<link rel="preload" as="image" href="screenshots/add-device.en.png">
 <meta name="description" content="HeadScaleUIA: a self-made Headscale management UI. Traditional Chinese / English bilingual UI, dark theme, single-admin login, Python stdlib backend, single-file frontend, one small Docker container.">
 <style>
   :root{--bg:#0d1420;--bg2:#111c2e;--card:#16233a;--ink:#e8eef7;--muted:#9db0c7;--teal:#2dd4bf;--blue:#38bdf8;--line:#243650}
@@ -60,7 +63,7 @@
   </div>
 </header>
 <main>
-  <img class="hero-shot" src="screenshots/dashboard.png" alt="HeadScaleUIA dashboard">
+  <img class="hero-shot" data-shot="dashboard" src="screenshots/dashboard.png" alt="HeadScaleUIA 儀表板" data-alt-zh="HeadScaleUIA 儀表板" data-alt-en="HeadScaleUIA dashboard">
   <p class="caption">
     <span data-lang="zh">儀表板：裝置、使用者、待核准路由一覽（mock 假資料示意圖）</span>
     <span data-lang="en">Dashboard: devices, users and pending routes at a glance (mock data)</span>
@@ -108,9 +111,9 @@
     <span data-lang="en">Mock data screenshots, not a real tailnet.</span>
   </p>
   <p class="shot-title"><span data-lang="zh">裝置管理</span><span data-lang="en">Devices</span></p>
-  <img class="shot" src="screenshots/devices.png" alt="HeadScaleUIA devices">
+  <img class="shot" data-shot="devices" src="screenshots/devices.png" alt="HeadScaleUIA 裝置管理" data-alt-zh="HeadScaleUIA 裝置管理" data-alt-en="HeadScaleUIA devices">
   <p class="shot-title"><span data-lang="zh">新增裝置（Pre-auth Key）</span><span data-lang="en">Add device (pre-auth key)</span></p>
-  <img class="shot" src="screenshots/add-device.png" alt="HeadScaleUIA add device">
+  <img class="shot" data-shot="add-device" src="screenshots/add-device.png" alt="HeadScaleUIA 新增裝置" data-alt-zh="HeadScaleUIA 新增裝置" data-alt-en="HeadScaleUIA add device">
 
   <h2 id="deploy"><span data-lang="zh">快速部署</span><span data-lang="en">Quick deploy</span></h2>
   <p class="sub">
@@ -157,6 +160,10 @@ docker run -d --name headscale-ui --restart unless-stopped \
     document.documentElement.lang = (l === 'zh') ? 'zh-Hant' : 'en';
     document.getElementById('btn-zh').setAttribute('aria-pressed', l === 'zh');
     document.getElementById('btn-en').setAttribute('aria-pressed', l === 'en');
+    document.querySelectorAll('img[data-shot]').forEach(function(img){
+      img.src = 'screenshots/' + img.dataset.shot + (l === 'en' ? '.en' : '') + '.png';
+      img.alt = (l === 'en') ? img.dataset.altEn : img.dataset.altZh;
+    });
     try { localStorage.setItem('headscaleuia-site-lang', l); } catch (e) {}
   }
   (function(){
